@@ -78,7 +78,7 @@ function render(level, detail) {
     + '<span class="wp-step-no">' + String(i + 1).padStart(2, '0') + '</span>'
     + '<span><span class="wp-step-name">' + esc(move.name) + '</span>'
     + (move.note ? '<span class="wp-step-note">' + esc(move.note) + '</span>' : '') + '</span>'
-    + '<span class="wp-step-dose">' + esc(move.dose) + '</span>'
+    + (move.dose ? '<span class="wp-step-dose">' + esc(move.dose) + '</span>' : '')
     + '</li>').join('');
 
   document.getElementById('wpForYou').innerHTML = detail.forYou

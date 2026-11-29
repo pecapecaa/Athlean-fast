@@ -22,10 +22,9 @@ Zajedničko: `data.js` (sav sadržaj), `components.js` (kartice i kontakt),
 ## Gde se šta menja
 
 - **Sadržaj:** rezultati, nivoi, primeri treninga, mentorstvo, transformacije,
-  lokacije i pitanja u upitniku su u `data.js`. Sve što je primer označeno je
-  sa `PRIVREMENO`.
-- **Telefon, mail, WhatsApp i Instagram:** `CONTACT` u `data.js`. Upisuju se
-  na sve stranice odatle.
+  lokacije i pitanja u upitniku su u `data.js`.
+- **Telefon, mail, Viber/WhatsApp i Instagram:** `CONTACT` u `data.js`.
+  Upisuju se na sve stranice odatle.
 - **Mail na koji stižu prijave:** `RECIPIENT_EMAIL` u `script.js`. FormSubmit
   pri prvoj prijavi šalje jednokratni link za potvrdu na tu adresu.
 - **Tekst „Šta je AthLean Fast":** `index.html`.

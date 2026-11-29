@@ -2,9 +2,6 @@
 // Jedino mesto gde se menja ono što sajt prikazuje: kontakt, rezultati,
 // nivoi, mentorstvo, transformacije, lokacije i pitanja u upitniku. Početna
 // stranica, stranica nivoa i sitemap čitaju sve odavde.
-//
-// Sve označeno sa PRIVREMENO je primer koji stoji dok ne stigne pravi
-// sadržaj (snimci, slike, kontakt, lokacije).
 
 // ===== Adresa sajta =====
 // Menja se na jednom mestu kad se poveže pravi domen. Ista vrednost mora
@@ -82,7 +79,7 @@ const LEVELS = [
       en: 'Learn the basic movements with a kettlebell and your own body. Build technique, habit and conditioning without overload.'
     },
     duration: '30 min',
-    equipment: { sr: '1–2 kettlebella', en: '1–2 kettlebells' },
+    equipment: { sr: '1 kettlebell', en: '1 kettlebell' },
     poster: 'images/nivoi/pocetni.webp',
     thumb: 'images/nivoi/pocetni-720.webp',
     video: 'videos/pocetni.mp4'
@@ -121,18 +118,19 @@ const LEVELS = [
 
 // Sadržaj stranice nivoa (samo srpski). U fokusu su tehnika i mobilnost
 // uvek 5, na svakom nivou: to je osnova.
-// PRIVREMENO: primeri treninga dok ne stignu pravi.
+// Primer treninga je Markov: zagrevanje, pa pet vežbi redom. Broj je broj
+// ponavljanja; svih pet zaredom je jedna serija, a serije se ne navode
+// (ovo je uzorak da se vidi šta se radi, ne ceo trening).
 const LEVEL_DETAILS = {
   pocetni: {
     lead: 'Prvi korak je najvažniji. Učiš pravilnu tehniku osnovnih pokreta sa kettlebellom i vlastitim tijelom, postepeno, bez preopterećenja i bez povreda.',
     workout: [
-      { name: 'Zagrijavanje', dose: '5 min', note: 'Mobilnost zglobova i lagani kardio' },
-      { name: 'Goblet čučanj', dose: '3 × 12', note: 'Kettlebell uz grudi, leđa prava' },
-      { name: 'Kettlebell swing', dose: '3 × 15', note: 'Snaga dolazi iz kukova, ne iz ruku' },
-      { name: 'Sklekovi', dose: '3 × 8–10', note: 'Na koljenima, dok ne ojačaš' },
-      { name: 'Veslanje kettlebellom', dose: '3 × 10 po ruci', note: 'Lopatica ide ka kičmi' },
-      { name: 'Iskorak u mjestu', dose: '3 × 10 po nozi', note: 'Kontrolisano, bez žurbe' },
-      { name: 'Plank', dose: '3 × 30 s', note: 'Stomak i zadnjica zategnuti' }
+      { name: 'Dinamičko zagrijavanje + mobilnost' },
+      { name: 'Mrtvo dizanje', dose: '4 ponavljanja' },
+      { name: 'Zamah', dose: '4 ponavljanja' },
+      { name: 'Čučanj', dose: '4 ponavljanja' },
+      { name: 'Potisak', dose: '4 ponavljanja' },
+      { name: 'Veslanje', dose: '4 ponavljanja' }
     ],
     forYou: [
       'Tek počinješ da treniraš ili se vraćaš poslije duže pauze',
@@ -145,13 +143,12 @@ const LEVEL_DETAILS = {
   srednji: {
     lead: 'Osnova je tu, sada gradimo mišić i podižemo tempo. Pokreti postaju složeniji, a trening zahtjevniji iz sedmice u sedmicu.',
     workout: [
-      { name: 'Zagrijavanje i aktivacija', dose: '8 min', note: 'Mobilnost kukova i ramena' },
-      { name: 'Dvoručni swing', dose: '4 × 20', note: 'Eksplozivno, pa kontrolisano nazad' },
-      { name: 'Clean & press', dose: '4 × 8 po ruci', note: 'Jedan kettlebell, stabilan trup' },
-      { name: 'Prednji čučanj sa 2 kettlebella', dose: '4 × 10', note: 'Laktovi ispod kettlebella' },
-      { name: 'Renegade veslanje', dose: '3 × 8 po ruci', note: 'Iz pozicije skleka, kukovi mirni' },
-      { name: 'Farmer\'s walk', dose: '3 × 40 m', note: '2 kettlebella, uspravno držanje' },
-      { name: 'Kružni finiš', dose: '3 kruga × 40 s', note: 'Burpee, penjači, skokovi' }
+      { name: 'Dinamičko zagrijavanje + mobilnost' },
+      { name: 'Zamah', dose: '5 ponavljanja' },
+      { name: 'Nabačaj', dose: '5 ponavljanja' },
+      { name: 'Potisak', dose: '5 ponavljanja' },
+      { name: 'Čučanj', dose: '5 ponavljanja' },
+      { name: 'Veslanje', dose: '5 ponavljanja' }
     ],
     forYou: [
       'Treniraš redovno, ali je napredak stao',
@@ -162,15 +159,14 @@ const LEVEL_DETAILS = {
     focus: { snaga: 4, kondicija: 4, tehnika: 5, mobilnost: 5, intenzitet: 3 }
   },
   napredni: {
-    lead: 'Trening kao kod sportista. Teški kompleksi sa 2 kettlebella, eksplozivni pokreti i metabolički finiš za atletski izvajano tijelo.',
+    lead: 'Trening kao kod sportista. Teški kompleksi sa 2 kettlebella i eksplozivni pokreti za atletski izvajano tijelo.',
     workout: [
-      { name: 'Zagrijavanje i aktivacija', dose: '10 min', note: 'Dinamička mobilnost cijelog tijela' },
-      { name: 'Dupli clean & jerk', dose: '5 × 5', note: 'Eksplozivno, snaga iz nogu' },
-      { name: 'Dupli prednji čučanj', dose: '5 × 6', note: 'Puna dubina, puna kontrola' },
-      { name: 'Snatch', dose: '4 × 8 po ruci', note: 'Kettlebell mekano preko šake' },
-      { name: 'Pistol čučanj', dose: '4 × 5 po nozi', note: 'Kettlebell kao kontrateg' },
-      { name: 'Veslanje sa 2 kettlebella', dose: '4 × 8', note: 'Pretklon, neutralna leđa' },
-      { name: 'Metabolički finiš', dose: '10 min', note: 'Svakog minuta 10 swingova i 5 burpeeja' }
+      { name: 'Dinamičko zagrijavanje + mobilnost' },
+      { name: 'Trzaj', dose: '4 ponavljanja' },
+      { name: 'Cluster', dose: '4 ponavljanja' },
+      { name: 'Letenje', dose: '4 ponavljanja' },
+      { name: 'Povlačenje sa tla', dose: '4 ponavljanja' },
+      { name: 'Marinci', dose: '4 ponavljanja' }
     ],
     forYou: [
       'Imaš bar godinu ili dvije ozbiljnog treninga iza sebe',
