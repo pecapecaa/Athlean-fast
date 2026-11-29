@@ -73,7 +73,9 @@ Zajedničko: `data.js` (sav sadržaj), `components.js` (kartice i kontakt),
       ffmpeg -ss POČETAK -to KRAJ -i snimak.mp4 -an -vf "fps=25,scale=720:1280" \
         -c:v libx264 -preset slower -crf 29 -movflags +faststart videos/hero.mp4
 - Video po nivou: `videos/pocetni.mp4`, `srednji.mp4`, `napredni.mp4`
-  (uspravni, 720×1280, svaki tačno 27 s, sa zvukom ujednačene jačine).
+  (uspravni, 720×1280, 30 fps, sa zvukom ujednačene jačine). Svaki
+  prikazuje ceo primer treninga sa stranice nivoa, sve vežbe redom, pa se
+  ne seče na kraće; trajanje sva tri se ujednačava kad stignu svi.
   Snimljeni su na iPhone-u u HDR-u, pa su prebačeni u obične boje (bez toga
   na sajtu izgledaju isprano). Naslovna slika svakog je `images/nivoi/*.webp`
   (1080×1920): najoštriji kadar iz originala, ne iz smanjenog snimka, uz

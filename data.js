@@ -65,9 +65,11 @@ const RESULTS = [
 ];
 
 // ===== Nivoi =====
-// video: snimak primera treninga, uspravan, 27 s kao i ostali (videos/).
+// video: snimak primera treninga, uspravan, sve vežbe redom (videos/).
 // poster: kadar iz njega; stoji dok se snimak ne pusti. thumb: isti kadar,
-// manji, za karticu na početnoj.
+// manji, za karticu na početnoj. thumbPos (nije obavezno): koji deo kadra
+// kartica pokazuje kad ga seče, npr. '50% 10%' drži gornji deo (lice,
+// kettlebell); bez njega je '50% 28%'.
 const LEVELS = [
   {
     id: 'pocetni',
@@ -82,6 +84,7 @@ const LEVELS = [
     equipment: { sr: '1 kettlebell', en: '1 kettlebell' },
     poster: 'images/nivoi/pocetni.webp',
     thumb: 'images/nivoi/pocetni-720.webp',
+    thumbPos: '50% 20%',
     video: 'videos/pocetni.mp4'
   },
   {
