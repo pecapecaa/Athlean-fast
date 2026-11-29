@@ -73,13 +73,15 @@ function render(level, detail) {
     ['Oprema', level.equipment.sr]
   ].map(([k, v]) => '<div class="wp-fact"><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('');
 
-  // "4 ponavljanja" reads as a figure: the number large, its unit small
-  // beneath. Anything else ("10 min", "3 × 12") stays one line.
+  // "4 ponavljanja" reads as a figure at the end of the row: "4×" large,
+  // the word small beneath (the "×" is only drawn, a screen reader says
+  // "4 ponavljanja"). Anything else ("10 min", "3 × 12") stays one line.
   const doseHtml = dose => {
     if (!dose) return '';
     const m = /^(\d+(?:[–-]\d+)?)\s+([^\d×]+)$/.exec(dose);
     return m
-      ? '<span class="wp-step-dose wp-step-dose--figure"><b>' + esc(m[1]) + '</b><small>' + esc(m[2]) + '</small></span>'
+      ? '<span class="wp-step-dose wp-step-dose--figure"><b>' + esc(m[1])
+        + '<span aria-hidden="true">×</span></b><small>' + esc(m[2]) + '</small></span>'
       : '<span class="wp-step-dose">' + esc(dose) + '</span>';
   };
 

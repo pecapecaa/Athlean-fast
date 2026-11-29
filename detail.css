@@ -353,30 +353,31 @@
   white-space: nowrap;
 }
 
-/* A count of reps: the number large in gold, the word small beneath it. */
+/* A count of reps closes the row: "4×" large in gold, the word small
+   beneath, set off from the name by a thin line. */
 .wp-step-dose--figure {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 104px;
-  padding: 8px 14px 9px;
-  border: 1px solid rgba(214, 170, 85, 0.28);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(214, 170, 85, 0.14), rgba(214, 170, 85, 0.04));
+  min-width: 96px;
+  padding: 2px 0 2px 18px;
+  border-left: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
   line-height: 1;
 }
 
 .wp-step-dose--figure b {
-  font-size: 1.6rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: var(--gold-light);
 }
 
 .wp-step-dose--figure small {
-  margin-top: 4px;
-  font-size: 0.6rem;
+  margin-top: 5px;
+  font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 1.4px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
   color: var(--gold);
 }
@@ -580,18 +581,11 @@
   .wp-buy .btn-primary { min-width: 0; width: 100%; }
   .wp-step { grid-template-columns: auto 1fr; gap: 8px 14px; padding: 16px 18px; }
   .wp-step-dose { grid-column: 2; justify-self: start; font-size: 0.92rem; }
-  /* Under the name, as before, and clear of the call buttons on the right:
-     the number and its word side by side. */
-  .wp-step-dose--figure {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-    padding: 6px 14px 7px;
-    border-radius: 999px;
-  }
-  .wp-step-dose--figure b { font-size: 1.3rem; }
-  .wp-step-dose--figure small { margin-top: 0; font-size: 0.62rem; letter-spacing: 1.2px; }
+  /* The rep count stays on the row, at the right, on a phone too. */
+  .wp-step:has(.wp-step-dose--figure) { grid-template-columns: auto 1fr auto; align-items: center; }
+  .wp-step-dose--figure { grid-column: auto; justify-self: end; min-width: 82px; padding-left: 14px; }
+  .wp-step-dose--figure b { font-size: 1.6rem; }
+  .wp-step-dose--figure small { font-size: 0.54rem; letter-spacing: 1px; }
   .wp-checklist li { padding: 16px 18px; }
   .wp-sticky-sub { display: none; }
   .clip-in-view .fab-buttons { opacity: 0; visibility: hidden; }
