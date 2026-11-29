@@ -73,12 +73,22 @@ function render(level, detail) {
     ['Oprema', level.equipment.sr]
   ].map(([k, v]) => '<div class="wp-fact"><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('');
 
+  // "4 ponavljanja" reads as a figure: the number large, its unit small
+  // beneath. Anything else ("10 min", "3 × 12") stays one line.
+  const doseHtml = dose => {
+    if (!dose) return '';
+    const m = /^(\d+(?:[–-]\d+)?)\s+([^\d×]+)$/.exec(dose);
+    return m
+      ? '<span class="wp-step-dose wp-step-dose--figure"><b>' + esc(m[1]) + '</b><small>' + esc(m[2]) + '</small></span>'
+      : '<span class="wp-step-dose">' + esc(dose) + '</span>';
+  };
+
   document.getElementById('wpWorkout').innerHTML = detail.workout.map((move, i) =>
     '<li class="wp-step">'
     + '<span class="wp-step-no">' + String(i + 1).padStart(2, '0') + '</span>'
     + '<span><span class="wp-step-name">' + esc(move.name) + '</span>'
     + (move.note ? '<span class="wp-step-note">' + esc(move.note) + '</span>' : '') + '</span>'
-    + (move.dose ? '<span class="wp-step-dose">' + esc(move.dose) + '</span>' : '')
+    + doseHtml(move.dose)
     + '</li>').join('');
 
   document.getElementById('wpForYou').innerHTML = detail.forYou
