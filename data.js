@@ -100,6 +100,7 @@ const LEVELS = [
     equipment: { sr: '2 kettlebella', en: '2 kettlebells' },
     poster: 'images/nivoi/srednji.webp',
     thumb: 'images/nivoi/srednji-720.webp',
+    thumbPos: '50% 4%',
     video: 'videos/srednji.mp4'
   },
   {
@@ -115,6 +116,7 @@ const LEVELS = [
     equipment: { sr: '2 kettlebella', en: '2 kettlebells' },
     poster: 'images/nivoi/napredni.webp',
     thumb: 'images/nivoi/napredni-720.webp',
+    thumbPos: '50% 58%',
     video: 'videos/napredni.mp4'
   }
 ];
