@@ -1543,6 +1543,27 @@ button {
   .location--map:hover .location-map svg { transform: translate(2px, -2px); }
 }
 
+/* "Da nije ana@gmail.com?" under an email field. */
+.email-hint {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.email-hint b { color: var(--gold-light); font-weight: 600; }
+
+.email-hint button {
+  margin-left: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gold-light);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* After a failed send: the same message by email, chat or phone. */
 .send-fallback {
   margin-top: 16px;

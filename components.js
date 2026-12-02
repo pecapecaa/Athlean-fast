@@ -97,6 +97,19 @@ function watchPhotos(root) {
   });
 }
 
+// Each part of the page starts on its own: one that fails is reported and
+// skipped, and never takes another with it (above all, never the sign-up).
+// Shared by every page.
+function safely(name, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error('[' + name + ']', err);
+    clTag('greska', (name + ': ' + (err && err.message)).slice(0, 200));
+    clEvent('js_greska');
+  }
+}
+
 const MAP_LABEL = { sr: 'Otvori mapu', en: 'Open map' };
 
 // A location with a map link is one big link to it, opened in a new tab so

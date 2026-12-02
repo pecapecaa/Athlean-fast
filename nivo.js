@@ -220,7 +220,7 @@ function measureOnScroll() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  wireNav();
+  safely('meni', wireNav);
   const id = new URLSearchParams(location.search).get(LEVEL_URL_PARAM);
   const level = LEVELS.find(l => l.id === id);
   const detail = level ? LEVEL_DETAILS[level.id] : null;
@@ -232,21 +232,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   clTag('stranica_nivoa', level.id);
   clEvent('nivo_otvoren');
-  render(level, detail);
-  wireRail();
-  heroReveal();
-  scrollChrome();
-  stickyJoinBar();
-  measureOnScroll();
-  fabsAsideOfClip();
-  arrivals(['.wp-format', '.wp-honest', '.wp-note', '.wp-related-more'], ['#wpWorkout', '#wpForYou', '#wpRelated']);
+  // Every step on its own (safely, components.js). The "Pridruži se" links
+  // work even if all of them fail: they are plain links in the HTML.
+  safely('sadrzaj', () => render(level, detail));
+  safely('traka-prijave', stickyJoinBar);
+  safely('putokaz', wireRail);
+  safely('uvod', heroReveal);
+  safely('napredak', scrollChrome);
+  safely('fokus', measureOnScroll);
+  safely('dugmad', fabsAsideOfClip);
+  safely('animacije', () => arrivals(['.wp-format', '.wp-honest', '.wp-note', '.wp-related-more'], ['#wpWorkout', '#wpForYou', '#wpRelated']));
 
-  document.querySelectorAll('[data-scroll]').forEach(a => {
+  safely('skrol', () => document.querySelectorAll('[data-scroll]').forEach(a => {
     a.addEventListener('click', e => {
       const target = document.getElementById(a.dataset.scroll);
       if (!target) return;
       e.preventDefault();
       target.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
     });
-  });
+  }));
 });

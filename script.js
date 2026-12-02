@@ -37,6 +37,8 @@ const MSG = {
     en: 'Sending is not getting through right now. Send the same directly, everything you typed is kept:'
   },
   fallbackMail: { sr: 'Pošalji mejlom', en: 'Send by email' },
+  emailTypo: { sr: 'Da nije', en: 'Did you mean' },
+  emailFix: { sr: 'Ispravi', en: 'Fix it' },
   fallbackCall: { sr: 'Pozovi', en: 'Call' }
 };
 
@@ -430,15 +432,116 @@ function renderSiteJsonLd() {
   setPageJsonLd(siteJsonLd());
 }
 
+// Each part of the page is drawn on its own (safely, components.js). The
+// questionnaire goes first, because without it nobody can sign up.
 function renderAll() {
-  renderFeatures('resultsGrid', RESULTS);
-  renderLevels();
-  renderFeatures('mentorshipGrid', MENTORSHIP);
-  renderTransformations();
-  renderLocations();
-  renderQuestions();
-  observeFadeElements();
-  watchPhotos();
+  safely('upitnik', renderQuestions);
+  safely('rezultati', () => renderFeatures('resultsGrid', RESULTS));
+  safely('nivoi', renderLevels);
+  safely('mentorstvo', () => renderFeatures('mentorshipGrid', MENTORSHIP));
+  safely('transformacije', renderTransformations);
+  safely('lokacije', renderLocations);
+  safely('animacije', observeFadeElements);
+  safely('slike', watchPhotos);
+}
+
+// ===== Nothing typed is lost =====
+// While a sign-up is being filled in, what is typed is kept on the visitor's
+// own device (localStorage), so a closed tab, a reload or a call coming in
+// does not cost them the form: it is there when they come back, for a week.
+// It is cleared as soon as the sign-up has been sent.
+const DRAFT_KEY = 'afPrijavaNacrt';
+const DRAFT_DAYS = 7;
+const DRAFT_FIELDS = ['jName', 'jEmail', 'jPhone', 'jAge'];
+let draftTimer = 0;
+
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    try {
+      const fields = {};
+      DRAFT_FIELDS.forEach(id => { fields[id] = document.getElementById(id).value; });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), fields, answers: readAnswers() }));
+    } catch (err) { /* storage off: nothing kept */ }
+  }, 300);
+}
+
+// Fills the form from the draft, only fields still empty, so it never
+// overwrites what the visitor has just typed.
+function restoreDraft() {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (err) { return; }
+  if (!draft || !draft.at || Date.now() - draft.at > DRAFT_DAYS * 864e5) { clearDraft(); return; }
+  DRAFT_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.value && draft.fields && typeof draft.fields[id] === 'string') el.value = draft.fields[id];
+  });
+  const now = readAnswers();
+  Object.keys(draft.answers || {}).forEach(id => {
+    const empty = [].concat(now[id] || []).filter(Boolean).length === 0;
+    if (empty) setAnswer(id, draft.answers[id]);
+  });
+}
+
+function clearDraft() {
+  clearTimeout(draftTimer);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* storage off */ }
+}
+
+// ===== A mistyped email =====
+// "ana@gmial.com" means Marko can never answer: the commonest slips in the
+// big providers are caught and a fix is offered (one tap), never forced.
+const EMAIL_FIXES = {
+  'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
+  'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com',
+  'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.rs': 'gmail.com', 'gmail.ba': 'gmail.com',
+  'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'hotmail.con': 'hotmail.com',
+  'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'yahoo.con': 'yahoo.com',
+  'outlok.com': 'outlook.com', 'outlook.co': 'outlook.com', 'outlook.con': 'outlook.com',
+  'iclod.com': 'icloud.com', 'icloud.co': 'icloud.com', 'icloud.con': 'icloud.com'
+};
+
+function suggestEmail(email) {
+  const m = /^([^@\s]+)@([^@\s]+)$/.exec(String(email).trim());
+  if (!m) return null;
+  const fix = EMAIL_FIXES[m[2].toLowerCase()];
+  return fix ? m[1] + '@' + fix : null;
+}
+
+function watchEmailTypos(input) {
+  if (!input) return;
+  const check = () => {
+    const old = input.parentElement.querySelector('.email-hint');
+    if (old) old.remove();
+    const fix = suggestEmail(input.value);
+    if (!fix) return;
+    const hint = document.createElement('p');
+    hint.className = 'email-hint';
+    hint.setAttribute('role', 'status');
+    hint.innerHTML = '<span>' + esc(t(MSG.emailTypo)) + ' <b>' + esc(fix) + '</b>?</span> '
+      + '<button type="button">' + esc(t(MSG.emailFix)) + '</button>';
+    hint.querySelector('button').addEventListener('click', () => {
+      input.value = fix;
+      hint.remove();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+    input.insertAdjacentElement('afterend', hint);
+  };
+  input.addEventListener('blur', check);
+  input.addEventListener('input', () => {
+    const old = input.parentElement.querySelector('.email-hint');
+    if (old) old.remove();
+  });
+}
+
+// Wired with the sign-up itself: the draft and the email check.
+function wireJoinExtras() {
+  const form = document.getElementById('joinForm');
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
+  watchEmailTypos(document.getElementById('jEmail'));
+  watchEmailTypos(document.getElementById('cEmail'));
 }
 
 // ===== Join (questionnaire) =====
@@ -537,6 +640,7 @@ function openJoin(opts) {
   document.getElementById('joinSuccess').hidden = true;
   document.getElementById('joinProgress').hidden = false;
   setJoinStep(1);
+  restoreDraft();
   if (o.level) setAnswer('nivo', o.level);
 
   clTag('prijava_izvor', join.source);
@@ -639,6 +743,8 @@ async function sendForm(payload) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(payload),
+      // Delivered even if the visitor closes the page right after tapping send.
+      keepalive: true,
       signal: abort ? abort.signal : undefined
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -757,6 +863,7 @@ async function submitJoin(e) {
   }
 
   join.sent = true;
+  clearDraft();
   clKeep('prijava_poslata');
   clTag('nivo', answers.nivo || '');
   clTag('cilj', [].concat(answers.cilj || []).join(','));
@@ -1207,96 +1314,105 @@ function fillMarquee() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  endIntroOnInput();
-  fillMarquee();
-  const progress = document.createElement('div');
-  progress.className = 'scroll-progress';
-  document.body.appendChild(progress);
+  // The sign-up and the message form are wired first, so nothing that fails
+  // later on the page can leave a "Pridruži se" button that does nothing.
+  safely('prijava', () => {
+    // Delegated, because cards are redrawn on every language switch.
+    document.addEventListener('click', e => {
+      const joinBtn = e.target.closest('[data-join]');
+      if (joinBtn) {
+        e.preventDefault();
+        openJoin({ source: joinBtn.dataset.join });
+        return;
+      }
+      const anchor = e.target.closest('a[href^="#"]');
+      if (anchor) {
+        const id = anchor.getAttribute('href');
+        const target = id.length > 1 ? document.querySelector(id) : null;
+        if (!target) return;
+        e.preventDefault();
+        goToSection(target, 'smooth');
+        return;
+      }
+      if (e.target.closest('a[href*="instagram.com"]')) {
+        clEvent('instagram_kliknut');
+        return;
+      }
+      if (e.target.closest('a[data-contact="chat"]')) {
+        clEvent(CONTACT.chat + '_kliknut');
+        return;
+      }
+      if (e.target.closest('a.location--map')) {
+        clEvent('mapa_kliknuta');
+        return;
+      }
+      const contact = e.target.closest('a[href^="tel:"], a[href^="mailto:"]');
+      if (contact && !contact.closest('.footer-credit')) clEvent(contact.getAttribute('href').startsWith('tel:') ? 'telefon_kliknut' : 'email_kliknut');
+    });
 
-  const navbar = document.getElementById('navbar');
-  onScrollFrame(() => {
-    navbar.classList.toggle('scrolled', window.scrollY > 50);
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    progress.style.width = (max > 0 ? Math.min(window.scrollY / max, 1) * 100 : 0) + '%';
-  });
+    document.getElementById('joinNext').addEventListener('click', goToQuestions);
+    document.getElementById('joinBack').addEventListener('click', () => setJoinStep(1));
+    document.getElementById('joinForm').addEventListener('submit', submitJoin);
+    document.getElementById('joinClose').addEventListener('click', closeJoin);
+    document.getElementById('joinDone').addEventListener('click', closeJoin);
+    document.getElementById('joinOverlay').addEventListener('click', e => {
+      if (e.target.id === 'joinOverlay') closeJoin();
+    });
+    document.getElementById('joinQuestions').addEventListener('change', e => {
+      const q = e.target.closest('.join-question');
+      if (q) q.classList.remove('join-question--invalid');
+    });
+    // Enter in a contact field moves on rather than submitting half a form.
+    document.getElementById('joinStep1').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+        e.preventDefault();
+        goToQuestions();
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeJoin();
+    });
 
-  document.getElementById('langToggle').addEventListener('click', () => {
-    switchLanguage(currentLang === 'sr' ? 'en' : 'sr');
-  });
-
-  // Delegated, because cards are redrawn on every language switch.
-  document.addEventListener('click', e => {
-    const joinBtn = e.target.closest('[data-join]');
-    if (joinBtn) {
-      e.preventDefault();
-      openJoin({ source: joinBtn.dataset.join });
-      return;
-    }
-    const anchor = e.target.closest('a[href^="#"]');
-    if (anchor) {
-      const id = anchor.getAttribute('href');
-      const target = id.length > 1 ? document.querySelector(id) : null;
-      if (!target) return;
-      e.preventDefault();
-      goToSection(target, 'smooth');
-      return;
-    }
-    if (e.target.closest('a[href*="instagram.com"]')) {
-      clEvent('instagram_kliknut');
-      return;
-    }
-    if (e.target.closest('a[data-contact="chat"]')) {
-      clEvent(CONTACT.chat + '_kliknut');
-      return;
-    }
-    if (e.target.closest('a.location--map')) {
-      clEvent('mapa_kliknuta');
-      return;
-    }
-    const contact = e.target.closest('a[href^="tel:"], a[href^="mailto:"]');
-    if (contact && !contact.closest('.footer-credit')) clEvent(contact.getAttribute('href').startsWith('tel:') ? 'telefon_kliknut' : 'email_kliknut');
-  });
-
-  document.getElementById('joinNext').addEventListener('click', goToQuestions);
-  document.getElementById('joinBack').addEventListener('click', () => setJoinStep(1));
-  document.getElementById('joinForm').addEventListener('submit', submitJoin);
-  document.getElementById('joinClose').addEventListener('click', closeJoin);
-  document.getElementById('joinDone').addEventListener('click', closeJoin);
-  document.getElementById('joinOverlay').addEventListener('click', e => {
-    if (e.target.id === 'joinOverlay') closeJoin();
-  });
-  document.getElementById('joinQuestions').addEventListener('change', e => {
-    const q = e.target.closest('.join-question');
-    if (q) q.classList.remove('join-question--invalid');
-  });
-  // Enter in a contact field moves on rather than submitting half a form.
-  document.getElementById('joinStep1').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
-      e.preventDefault();
-      goToQuestions();
-    }
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeJoin();
+    document.getElementById('contactForm').addEventListener('submit', submitContact);
+    wireJoinExtras();
   });
 
-  document.getElementById('contactForm').addEventListener('submit', submitContact);
-  applyContact();
-  renderSiteJsonLd();
-  prefetchLevelOnIntent();
-  prefetchLevelPageFiles();
+  safely('uvod', endIntroOnInput);
+  safely('traka', fillMarquee);
+  safely('napredak', () => {
+    const progress = document.createElement('div');
+    progress.className = 'scroll-progress';
+    document.body.appendChild(progress);
+
+    const navbar = document.getElementById('navbar');
+    onScrollFrame(() => {
+      navbar.classList.toggle('scrolled', window.scrollY > 50);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.width = (max > 0 ? Math.min(window.scrollY / max, 1) * 100 : 0) + '%';
+    });
+  });
+  safely('jezik', () => {
+    document.getElementById('langToggle').addEventListener('click', () => {
+      switchLanguage(currentLang === 'sr' ? 'en' : 'sr');
+    });
+  });
+
+  safely('kontakt', applyContact);
+  safely('pretraga', renderSiteJsonLd);
+  safely('unapred', prefetchLevelOnIntent);
+  safely('unapred-nivo', prefetchLevelPageFiles);
 
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (err) { /* storage off */ }
   // Serbian stays the default; only an explicit switch is remembered.
-  switchLanguage(saved === 'en' ? 'en' : 'sr');
+  safely('prevod', () => switchLanguage(saved === 'en' ? 'en' : 'sr'));
 
-  aboutReadMore();
-  landOnHash();
-  openJoinFromUrl();
-  animateCounters();
-  dropOnArrival();
-  mobileJoinBar();
-  trackSections();
-  initHeroVideo();
+  safely('citaj-dalje', aboutReadMore);
+  safely('sidro', landOnHash);
+  safely('prijava-iz-linka', openJoinFromUrl);
+  safely('brojevi', animateCounters);
+  safely('kettlebelli', dropOnArrival);
+  safely('donja-traka', mobileJoinBar);
+  safely('sekcije', trackSections);
+  safely('video', initHeroVideo);
 });

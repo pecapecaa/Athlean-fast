@@ -262,6 +262,92 @@ async function run() {
     await page.close();
   }
 
+  // ---- 5b. Nothing typed is lost: a reload brings the sign-up back.
+  {
+    console.log('\n5b. A draft survives a reload');
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const sent = await stubFormSubmit(page);
+    await page.goto(BASE + '/');
+    await page.click('#navJoin');
+    await fillContact(page, { jName: 'Marija Nacrt' });
+    await page.click('#joinNext');
+    await page.click('#joinQuestions label.choice:has-text("Očuvati zdravlje")');
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.click('#navJoin');
+    await page.waitForTimeout(200);
+    check('name and contact are back after a reload', await page.inputValue('#jName') === 'Marija Nacrt'
+      && await page.inputValue('#jEmail') === 'test@example.com');
+    check('and so are the answers', (await checked(page, 'cilj') || '').includes('zdravlje'));
+    await page.click('#joinNext');
+    await answerAll(page);
+    await page.click('#joinSubmit');
+    await page.waitForTimeout(500);
+    check('the sign-up goes out with the restored details', sent.length === 1 && sent[0]['Ime i prezime'] === 'Marija Nacrt');
+    await page.reload();
+    await page.click('#navJoin');
+    await page.waitForTimeout(200);
+    check('once sent, the draft is gone', await page.inputValue('#jName') === '');
+    await ctx.close();
+  }
+
+  // ---- 5c. A mistyped email is caught, and fixed with one tap.
+  {
+    console.log('\n5c. Email typos');
+    const page = await browser.newPage();
+    await page.goto(BASE + '/');
+    await page.click('#navJoin');
+    await page.fill('#jEmail', 'ana@gmial.com');
+    await page.press('#jEmail', 'Tab');
+    await page.waitForTimeout(100);
+    const hint = await page.$eval('.email-hint', e => e.textContent).catch(() => '');
+    check('the likely address is suggested', /ana@gmail\.com/.test(hint), hint);
+    await page.click('.email-hint button');
+    check('one tap fixes it', await page.inputValue('#jEmail') === 'ana@gmail.com');
+    await page.fill('#jEmail', 'ana@firma.rs');
+    await page.press('#jEmail', 'Tab');
+    check('a correct address gets no hint', (await page.$$('.email-hint')).length === 0);
+    await page.close();
+  }
+
+  // ---- 5d. A part of the page that breaks never takes the sign-up with it.
+  {
+    console.log('\n5d. Sign-up survives a broken section');
+    const page = await browser.newPage();
+    const sent = await stubFormSubmit(page);
+    await page.route('**/script.js*', async route => {
+      const res = await route.fetch();
+      const body = (await res.text())
+        .replace('function fillMarquee() {', 'function fillMarquee() { throw new Error("test: traka"); ')
+        .replace('function renderTransformations() {', 'function renderTransformations() { throw new Error("test: transformacije"); ');
+      await route.fulfill({ response: res, body });
+    });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/');
+    await page.click('#navJoin');
+    await fillContact(page);
+    await page.click('#joinNext');
+    const questions = await page.$$eval('#joinQuestions .join-question', els => els.length);
+    await answerAll(page);
+    await page.click('#joinSubmit');
+    await page.waitForTimeout(500);
+    check('with the strip and the transformations broken, the questionnaire is still there', questions > 0, `${questions}`);
+    check('and the sign-up still goes out', sent.length === 1);
+    check('the failures were caught, not thrown at the visitor', errors.length === 0, errors.join(' | '));
+    await page.close();
+  }
+
+  // ---- 5e. Without JavaScript the message form still sends.
+  {
+    console.log('\n5e. Message form without JavaScript');
+    const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+    const form = (html.match(/<form class="contact-form"[\s\S]*?<\/form>/) || [''])[0];
+    check('it posts straight to FormSubmit', /action="https:\/\/formsubmit\.co\/[^"]+" method="POST"/.test(form));
+    check('every field has a name it is sent under', ['Ime', 'email', '_subject', 'Poruka'].every(n => form.includes('name="' + n + '"')));
+  }
+
   // ---- 6. Switching language mid-form loses nothing.
   {
     console.log('\n6. Language switch mid-form');

@@ -23,7 +23,7 @@
   <template id="levelPageFiles">
     <link href="detail.css?v=2b1a80f3">
     <link href="detail.js?v=4a2ed8d5">
-    <link href="nivo.js?v=6fc8fb6d">
+    <link href="nivo.js?v=787f57f6">
   </template>
   <meta name="application-name" content="AthLean Fast">
   <meta name="apple-mobile-web-app-title" content="AthLean Fast">
@@ -46,7 +46,7 @@
   <meta name="twitter:image" content="https://pecapecaa.github.io/Athlean-fast/images/og-share.jpg">
 
   <link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=99ebdfcc">
+  <link rel="stylesheet" href="styles.css?v=2994356b">
 
   <script>
     // Prvi ulazak u sesiji počinje samo zlatnim logom na plavoj, pa prelazi u
@@ -331,17 +331,20 @@
             </div>
           </div>
         </div>
-        <form class="contact-form" id="contactForm" novalidate>
+        <!-- Bez JavaScript-a (ili ako skripta zakaže) poruka ide pravo na FormSubmit;
+             sa njim je šalje script.js, a ovo ostaje samo rezerva. -->
+        <form class="contact-form" id="contactForm" action="https://formsubmit.co/markosima14@gmail.com" method="POST" novalidate>
+          <input type="hidden" name="_template" value="table">
           <!-- Zamka za botove: čovek ovo polje ne vidi, pa ga popuni samo program,
                a FormSubmit takvu prijavu ne prosleđuje. -->
           <input type="text" name="_honey" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
           <h3 data-sr="Pošalji poruku" data-en="Send a message">Pošalji poruku</h3>
           <div class="form-row">
-            <input type="text" id="cName" maxlength="80" autocomplete="name" data-clarity-mask="true" placeholder="Ime" data-sr-ph="Ime" data-en-ph="Name" aria-label="Ime" data-sr-label="Ime" data-en-label="Name" required>
-            <input type="email" id="cEmail" maxlength="120" autocomplete="email" data-clarity-mask="true" placeholder="Email" aria-label="Email" required>
+            <input type="text" id="cName" name="Ime" maxlength="80" autocomplete="name" data-clarity-mask="true" placeholder="Ime" data-sr-ph="Ime" data-en-ph="Name" aria-label="Ime" data-sr-label="Ime" data-en-label="Name" required>
+            <input type="email" id="cEmail" name="email" maxlength="120" autocomplete="email" data-clarity-mask="true" placeholder="Email" aria-label="Email" required>
           </div>
-          <input type="text" id="cSubject" maxlength="120" data-clarity-mask="true" placeholder="Naslov" data-sr-ph="Naslov" data-en-ph="Subject" aria-label="Naslov" data-sr-label="Naslov" data-en-label="Subject">
-          <textarea id="cMessage" maxlength="3000" data-clarity-mask="true" rows="5" placeholder="Tvoja poruka" data-sr-ph="Tvoja poruka" data-en-ph="Your message" aria-label="Poruka" data-sr-label="Poruka" data-en-label="Message" required></textarea>
+          <input type="text" id="cSubject" name="_subject" maxlength="120" data-clarity-mask="true" placeholder="Naslov" data-sr-ph="Naslov" data-en-ph="Subject" aria-label="Naslov" data-sr-label="Naslov" data-en-label="Subject">
+          <textarea id="cMessage" name="Poruka" maxlength="3000" data-clarity-mask="true" rows="5" placeholder="Tvoja poruka" data-sr-ph="Tvoja poruka" data-en-ph="Your message" aria-label="Poruka" data-sr-label="Poruka" data-en-label="Message" required></textarea>
           <button type="submit" class="btn btn-primary btn-full" data-sr="Pošalji" data-en="Send">Pošalji</button>
           <p class="form-privacy-note" data-sr="Podaci se koriste isključivo da bismo ti odgovorili i ne čuvaju se trajno." data-en="Your details are used only to reply to you and are not stored permanently.">Podaci se koriste isključivo da bismo ti odgovorili i ne čuvaju se trajno.</p>
         </form>
@@ -418,7 +421,7 @@
               <button type="submit" class="btn btn-primary btn-full" id="joinSubmit" data-sr="Pošalji prijavu" data-en="Send sign-up">Pošalji prijavu</button>
               <button type="button" class="join-back" id="joinBack" data-sr="← Nazad" data-en="← Back">← Nazad</button>
             </div>
-            <p class="form-privacy-note" data-sr="Podaci se koriste isključivo za pravljenje tvog plana i kontakt u vezi sa prijavom." data-en="Your details are used only to build your plan and to contact you about your sign-up.">Podaci se koriste isključivo za pravljenje tvog plana i kontakt u vezi sa prijavom.</p>
+            <p class="form-privacy-note" data-sr="Podaci se koriste isključivo za pravljenje tvog plana i kontakt u vezi sa prijavom. Dok ne pošalješ, upisano se čuva samo na tvom uređaju." data-en="Your details are used only to build your plan and to contact you about your sign-up. Until you send it, what you type is kept only on your device.">Podaci se koriste isključivo za pravljenje tvog plana i kontakt u vezi sa prijavom. Dok ne pošalješ, upisano se čuva samo na tvom uređaju.</p>
           </div>
         </form>
       </div>
@@ -467,7 +470,7 @@
 
   <script src="analytics.js?v=e14e7db0"></script>
   <script src="data.js?v=8d42de20"></script>
-  <script src="components.js?v=869b9147"></script>
-  <script src="script.js?v=382d7443"></script>
+  <script src="components.js?v=1e32bea7"></script>
+  <script src="script.js?v=0b6d262b"></script>
 </body>
 </html>
