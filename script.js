@@ -367,6 +367,22 @@ function renderLocations() {
   if (el) el.innerHTML = LOCATIONS.map(loc => locationHtml(loc, currentLang)).join('');
 }
 
+// The level page's own files (listed in <template id="levelPageFiles">) are
+// fetched once the home page has loaded and the browser is idle.
+function prefetchLevelPageFiles() {
+  const list = document.getElementById('levelPageFiles');
+  if (!list || (navigator.connection && navigator.connection.saveData)) return;
+  const go = () => list.content.querySelectorAll('link').forEach(item => {
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = item.getAttribute('href');
+    document.head.appendChild(link);
+  });
+  const whenIdle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500));
+  if (document.readyState === 'complete') whenIdle();
+  else window.addEventListener('load', whenIdle, { once: true });
+}
+
 // A level card that a finger touches or a pointer rests on is most likely
 // the next page: its page and cover are fetched right then, so the tap opens
 // it at once. Once per card; nothing on a connection that asks to save data.
@@ -1196,6 +1212,7 @@ document.addEventListener('DOMContentLoaded', () => {
   applyContact();
   renderSiteJsonLd();
   prefetchLevelOnIntent();
+  prefetchLevelPageFiles();
 
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (err) { /* storage off */ }
