@@ -298,6 +298,41 @@
   color: var(--text-muted);
 }
 
+/* How the sample is done (AMRAP 20): a gold-edged card under the moves. */
+.wp-format {
+  max-width: 820px;
+  margin: 14px auto 0;
+  padding: 22px 24px;
+  text-align: center;
+  border: 1px solid rgba(214, 170, 85, 0.3);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(214, 170, 85, 0.12), rgba(214, 170, 85, 0.03));
+}
+
+.wp-format-name {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.1;
+  color: var(--gold-light);
+}
+
+.wp-format-full {
+  margin-top: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.wp-format-text {
+  margin-top: 10px;
+  font-size: 1rem;
+  color: var(--white);
+}
+
 /* Workout: numbered moves with their dose. */
 .wp-steps {
   list-style: none;

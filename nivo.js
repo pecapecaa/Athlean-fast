@@ -93,6 +93,15 @@ function render(level, detail) {
     + doseHtml(move.dose)
     + '</li>').join('');
 
+  // How the sample is done (AMRAP 20), right under the moves.
+  const format = document.getElementById('wpFormat');
+  if (detail.format) {
+    format.innerHTML = '<p class="wp-format-name">' + esc(detail.format.name) + '</p>'
+      + (detail.format.full ? '<p class="wp-format-full">' + esc(detail.format.full) + '</p>' : '')
+      + '<p class="wp-format-text">' + esc(detail.format.text) + '</p>';
+    format.hidden = false;
+  }
+
   document.getElementById('wpForYou').innerHTML = detail.forYou
     .map(line => '<li>' + ICONS.check + '<span>' + esc(line) + '</span></li>').join('');
   document.getElementById('wpNotForYou').innerHTML =
@@ -177,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
   stickyJoinBar();
   measureOnScroll();
   fabsAsideOfClip();
-  arrivals(['.wp-honest', '.wp-note', '.wp-related-more'], ['#wpWorkout', '#wpForYou', '#wpRelated']);
+  arrivals(['.wp-format', '.wp-honest', '.wp-note', '.wp-related-more'], ['#wpWorkout', '#wpForYou', '#wpRelated']);
 
   document.querySelectorAll('[data-scroll]').forEach(a => {
     a.addEventListener('click', e => {

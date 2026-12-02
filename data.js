@@ -126,6 +126,14 @@ const LEVELS = [
 // Primer treninga je Markov: zagrevanje, pa pet vežbi redom. Broj je broj
 // ponavljanja; svih pet zaredom je jedna serija, a serije se ne navode
 // (ovo je uzorak da se vidi šta se radi, ne ceo trening).
+// Kako se primer radi; stoji ispod liste vežbi. Za sada isti na sva tri
+// nivoa; nivo može da dobije svoj (npr. AMRAP 30).
+const AMRAP_20 = {
+  name: 'AMRAP 20',
+  full: 'As Many Rounds As Possible',
+  text: 'Uraditi što više serija za 20 min'
+};
+
 const LEVEL_DETAILS = {
   pocetni: {
     lead: 'Prvi korak je najvažniji. Učiš pravilnu tehniku osnovnih pokreta sa kettlebellom i vlastitim tijelom, postepeno, bez preopterećenja i bez povreda.',
@@ -137,6 +145,7 @@ const LEVEL_DETAILS = {
       { name: 'Potisak', dose: '4 ponavljanja' },
       { name: 'Veslanje', dose: '4 ponavljanja' }
     ],
+    format: AMRAP_20,
     forYou: [
       'Tek počinješ da treniraš ili se vraćaš poslije duže pauze',
       'Želiš da naučiš pravilnu tehniku prije nego što podigneš tempo',
@@ -155,6 +164,7 @@ const LEVEL_DETAILS = {
       { name: 'Čučanj', dose: '5 ponavljanja' },
       { name: 'Veslanje', dose: '5 ponavljanja' }
     ],
+    format: AMRAP_20,
     forYou: [
       'Treniraš redovno, ali je napredak stao',
       'Osnovne pokrete radiš pravilno i vrijeme je za veći tempo',
@@ -173,6 +183,7 @@ const LEVEL_DETAILS = {
       { name: 'Povlačenje sa tla', dose: '4 ponavljanja' },
       { name: 'Marinci', dose: '4 ponavljanja' }
     ],
+    format: AMRAP_20,
     forYou: [
       'Imaš bar godinu ili dvije ozbiljnog treninga iza sebe',
       'Želiš atletske performanse, a ne samo izgled',

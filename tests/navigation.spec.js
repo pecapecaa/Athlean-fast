@@ -389,6 +389,12 @@ async function run() {
       const v = await page.$eval('#wpVideo', el => ({ src: el.getAttribute('src'), poster: el.getAttribute('poster') })).catch(() => null);
       const ok = !!v && v.src === l.video && v.poster === l.poster && (await page.request.head(BASE + '/' + l.video)).ok();
       check(`${l.id}: the clip is at the top, with its own first frame`, ok, JSON.stringify(v));
+      const format = await page.evaluate(() => {
+        const f = document.getElementById('wpFormat');
+        const list = document.getElementById('wpWorkout');
+        return f && !f.hidden && list.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING ? f.innerText : '';
+      });
+      check(`${l.id}: how the sample is done (AMRAP 20) is right under the moves`, /AMRAP 20/.test(format) && /20 min/.test(format), format);
       const shift = await page.evaluate(() => window.__shift);
       check(`${l.id}: nothing jumps while the page is drawn (layout shift under 0.1)`, shift < 0.1, shift.toFixed(3));
     }
