@@ -163,7 +163,7 @@ button {
   color: var(--text);
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  padding: 7px 13px;
+  padding: 12px 14px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 1px;
@@ -438,9 +438,10 @@ button {
 .scroll-indicator {
   position: absolute;
   left: 50%;
-  bottom: 30px;
+  bottom: 18px;
   z-index: 2;
-  margin-left: -10px;
+  margin-left: -22px;
+  padding: 12px;
   opacity: 0;
   animation: heroIn 0.8s ease calc(var(--intro, 0s) + 1.5s) forwards;
 }
@@ -1641,6 +1642,15 @@ button {
 
 .contact-item a:hover { color: var(--blue-bright); }
 
+/* Phone, mail and Instagram are what people tap most: a taller target,
+   with the layout unchanged. */
+.contact-item a,
+.footer-contact a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+
 .contact-form {
   background: var(--card);
   padding: 38px;
@@ -1971,6 +1981,9 @@ button {
 }
 
 .toast.active { transform: none; opacity: 1; }
+
+/* Only a message: a tap goes through it to whatever it lies over. */
+.toast { pointer-events: none; }
 
 .toast-check {
   display: inline-flex;

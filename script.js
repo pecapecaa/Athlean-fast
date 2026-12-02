@@ -28,8 +28,8 @@ const MSG = {
   },
   reelPrev: { sr: 'Prethodna transformacija', en: 'Previous transformation' },
   reelNext: { sr: 'Sljedeća transformacija', en: 'Next transformation' },
-  fillContact: { sr: 'Popuni ime, email i telefon', en: 'Please fill in your name, email and phone' },
-  badEmail: { sr: 'Unesi ispravnu email adresu', en: 'Please enter a valid email address' },
+  fillContact: { sr: 'Popuni ime, e-mail i telefon', en: 'Please fill in your name, email and phone' },
+  badEmail: { sr: 'Unesi ispravnu e-mail adresu', en: 'Please enter a valid email address' },
   badPhone: { sr: 'Unesi ispravan broj telefona', en: 'Please enter a valid phone number' },
   badAge: { sr: 'Godine treba da budu između 14 i 99', en: 'Age should be between 14 and 99' },
   answerAll: { sr: 'Odgovori na sva obavezna pitanja', en: 'Please answer all the required questions' },
@@ -38,14 +38,14 @@ const MSG = {
     sr: 'Slanje nije uspjelo. Pokušaj ponovo ili se javi telefonom.',
     en: 'Sending failed. Please try again or give us a call.'
   },
-  messageFill: { sr: 'Popuni ime, email i poruku', en: 'Please fill in your name, email and message' },
+  messageFill: { sr: 'Popuni ime, e-mail i poruku', en: 'Please fill in your name, email and message' },
   messageSent: { sr: 'Poruka je poslata!', en: 'Message sent!' },
   messageFailed: { sr: 'Greška pri slanju poruke. Pokušaj ponovo.', en: 'The message could not be sent. Please try again.' },
   fallbackTitle: {
     sr: 'Slanje trenutno ne prolazi. Pošalji isto direktno, ništa od upisanog se ne gubi:',
     en: 'Sending is not getting through right now. Send the same directly, everything you typed is kept:'
   },
-  fallbackMail: { sr: 'Pošalji mejlom', en: 'Send by email' },
+  fallbackMail: { sr: 'Pošalji e-mailom', en: 'Send by email' },
   emailTypo: { sr: 'Da nije', en: 'Did you mean' },
   emailFix: { sr: 'Ispravi', en: 'Fix it' },
   fallbackCall: { sr: 'Pozovi', en: 'Call' }
@@ -87,7 +87,9 @@ function reelCaptionHtml(item) {
 // The photo's description says what it shows: "Prije: transformacija za
 // 12 mjeseci, −20 kg" (for screen readers and image search).
 function shotAlt(item, label) {
-  const facts = [item.period && t(item.period), item.result && t(item.result), item.detail && t(item.detail)].filter(Boolean);
+  // "Trening nakon trudnoće" mid-sentence starts small; "·" reads badly aloud.
+  const detail = item.detail ? t(item.detail).replace(/ · /g, ', ').replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase()) : '';
+  const facts = [item.period && t(item.period), item.result && t(item.result), detail].filter(Boolean);
   return t(label) + ': ' + t(MSG.transformation) + (facts.length ? ' ' + facts.join(', ') : '');
 }
 
@@ -659,8 +661,24 @@ function openJoin(opts) {
   const overlay = document.getElementById('joinOverlay');
   overlay.classList.add('active');
   overlay.removeAttribute('inert');
+  setPageInert(true);
   document.body.style.overflow = 'hidden';
   document.getElementById('jName').focus({ preventScroll: true });
+}
+
+// While the form is open, the page behind it can be neither tabbed to nor
+// read out: everything but the form and the message line is made inert.
+function setPageInert(on) {
+  Array.from(document.body.children).forEach(el => {
+    if (el.id === 'joinOverlay' || el.id === 'toast' || el.tagName === 'SCRIPT') return;
+    if (on && !el.hasAttribute('inert')) {
+      el.setAttribute('inert', '');
+      el.dataset.inertByJoin = '1';
+    } else if (!on && el.dataset.inertByJoin) {
+      el.removeAttribute('inert');
+      delete el.dataset.inertByJoin;
+    }
+  });
 }
 
 function closeJoin() {
@@ -675,6 +693,8 @@ function closeJoin() {
   }
   overlay.classList.remove('active');
   overlay.setAttribute('inert', '');
+  setPageInert(false);
+  hideToast();
   document.body.style.overflow = '';
   if (join.sent) {
     document.getElementById('joinForm').reset();
@@ -900,6 +920,7 @@ async function submitJoin(e) {
 
   join.sent = true;
   clearDraft();
+  hideToast();
   clKeep('prijava_poslata');
   clTag('nivo', answers.nivo || '');
   clTag('cilj', [].concat(answers.cilj || []).join(','));
@@ -981,6 +1002,13 @@ function switchLanguage(lang) {
 }
 
 // ===== Toast =====
+function hideToast() {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  clearTimeout(showToast._timer);
+  toast.classList.remove('active');
+}
+
 function showToast(msg, success = true) {
   const toast = document.getElementById('toast');
   toast.innerHTML = success ? '<span class="toast-check" aria-hidden="true">✓</span>' : '';

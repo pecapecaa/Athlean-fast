@@ -262,6 +262,57 @@ async function run() {
     await page.close();
   }
 
+  // ---- 4b. Keyboard and screen readers stay inside the open form; a message
+  //          never sits over the success screen nor blocks a tap.
+  {
+    console.log('\n4b. Inside the open form');
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const sent = await stubFormSubmit(page);
+    await page.goto(BASE + '/');
+    await page.focus('#navJoin');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    let behind = 0;
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      // BODY is the browser passing through its own address bar, not the page
+      behind += await page.evaluate(() => (document.activeElement !== document.body && !document.activeElement.closest('#joinOverlay')) ? 1 : 0);
+    }
+    check('Tab never reaches the page behind the open form', behind === 0, `${behind} times`);
+    check('the page behind is hidden from screen readers meanwhile',
+      await page.evaluate(() => document.getElementById('main').hasAttribute('inert')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check('closed, the page is reachable again',
+      await page.evaluate(() => !document.getElementById('main').hasAttribute('inert') && document.activeElement.id === 'navJoin'));
+
+    await page.click('#navJoin');
+    await fillContact(page);
+    await page.click('#joinNext');
+    await page.click('#joinSubmit');            // nothing chosen: an error message shows
+    await page.waitForTimeout(150);
+    check('a message lets taps through to what lies under it',
+      await page.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents === 'none'));
+    await answerAll(page);
+    await page.click('#joinSubmit');
+    await page.waitForTimeout(500);
+    check('the success screen comes without the earlier error message over it', sent.length === 1
+      && await page.evaluate(() => !document.getElementById('toast').classList.contains('active')));
+    await page.close();
+  }
+
+  // ---- 4c. Phone, mail and Instagram are easy to hit with a finger.
+  {
+    console.log('\n4c. Tap targets');
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+    await page.goto(BASE + '/#contact');
+    await page.waitForTimeout(400);
+    const small = await page.$$eval('.contact-item a, .footer-contact a, .scroll-indicator', els =>
+      els.filter(e => e.getBoundingClientRect().height < 40).map(e => e.textContent.trim() || e.className));
+    check('contact links and the scroll arrow are at least 40 px tall', small.length === 0, small.join(', '));
+    await page.close();
+  }
+
   // ---- 5a. With a backup key: FormSubmit down -> the backup delivers it,
   //          marked as an alarm; both down -> the other ways are offered.
   {
