@@ -138,9 +138,23 @@ Kad se poveže pravi domen:
 
 - Fontovi, slike i videi su na samom sajtu; jedina spoljna usluga od koje
   nešto zavisi je FormSubmit (slanje formulara).
-- Slanje odustaje posle 15 s (`SEND_TIMEOUT`), a i odmah kad nema
-  interneta. Tada se ništa upisano ne gubi, a ispod dugmeta se nudi isto
-  mejlom (već napisan), Viberom ili pozivom.
+- Slanje odustaje posle 12 s (`SEND_TIMEOUT`), a i odmah kad nema
+  interneta.
+- **Rezerva i alarm:** kad FormSubmit ne primi prijavu, ista prijava ide
+  preko Web3Forms-a na mejl održavaoca, sa naslovom „⚠ FormSubmit ne radi“.
+  Posetilac vidi da je prijava poslata, a održavalac je prosleđuje Marku i
+  zna da treba reagovati. Uključuje se upisom ključa u `BACKUP_FORM_KEY`
+  (`script.js`): na web3forms.com se upiše mejl održavaoca, ključ stiže
+  mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
+  dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
+- **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub svako
+  jutro proveri da je sajt dostupan i pošalje probnu prijavu kroz FormSubmit
+  na mejl održavaoca. Ako nešto ne radi, provera padne i GitHub pošalje
+  mejl o tome. Probni mejl stiže svako jutro; ako jednom izostane, FormSubmit
+  prima poruke ali ih ne isporučuje. Prvi put: na GitHub-u, Actions →
+  Provera forme → Run workflow, pa u mejlu od FormSubmit-a kliknuti Activate.
+  GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu:
+  tada je dovoljno ponovo kliknuti Enable.
 - Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
 - Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa
   porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još

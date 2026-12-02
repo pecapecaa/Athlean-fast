@@ -1,0 +1,43 @@
+# Dnevna provera: sajt je dostupan, ima formular za prijavu, i FormSubmit
+# prima poruke. Ako bilo šta od toga ne radi, provera padne i GitHub pošalje
+# mejl vlasniku repozitorijuma, pa se reaguje pre nego što se izgubi prijava.
+#
+# Probna poruka ide na mejl održavaoca (ne Marku) i stiže svako jutro; ako
+# jednom izostane, FormSubmit prima poruke ali ih ne isporučuje.
+#
+# Prvi put: Actions -> Provera forme -> Run workflow, pa u mejlu od
+# FormSubmit-a kliknuti Activate. Sa pravim domenom promeniti SITE ispod.
+name: Provera forme
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # svako jutro (05:17 UTC, oko 6-7h kod nas)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://pecapecaa.github.io/Athlean-fast/
+  ALARM_EMAIL: petar.vasiljevic.dev@gmail.com
+
+jobs:
+  provera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sajt je dostupan i ima formular za prijavu
+        run: |
+          html=$(curl -fsS --retry 3 --retry-delay 20 --max-time 30 "$SITE")
+          echo "$html" | grep -q 'id="joinForm"' || { echo "Na početnoj nema formulara za prijavu"; exit 1; }
+          echo "Sajt radi."
+
+      - name: FormSubmit prima poruke
+        run: |
+          res=$(curl -sS --retry 3 --retry-delay 20 --max-time 30 -X POST "https://formsubmit.co/ajax/$ALARM_EMAIL" \
+            -H "Content-Type: application/json" -H "Accept: application/json" \
+            -H "Origin: ${SITE%/Athlean-fast/}" -H "Referer: $SITE" \
+            -d '{"_subject":"AthLean Fast | dnevna provera forme","_template":"table","Poruka":"Forma radi. Ako ovaj mejl jednog jutra ne stigne, FormSubmit prima poruke ali ih ne isporučuje."}')
+          echo "$res"
+          echo "$res" | grep -Eq '"success": ?"?true' || { echo "FormSubmit nije primio probnu poruku"; exit 1; }
+          echo "FormSubmit radi."

@@ -262,6 +262,80 @@ async function run() {
     await page.close();
   }
 
+  // ---- 5a. With a backup key: FormSubmit down -> the backup delivers it,
+  //          marked as an alarm; both down -> the other ways are offered.
+  {
+    console.log('\n5a. Backup service and alarm');
+    const withKey = async page => page.route('**/script.js*', async route => {
+      const res = await route.fetch();
+      const body = (await res.text()).replace("const BACKUP_FORM_KEY = '';", "const BACKUP_FORM_KEY = 'test-kljuc';");
+      await route.fulfill({ response: res, body });
+    });
+    const fillAndSend = async page => {
+      await page.goto(BASE + '/');
+      await page.click('#navJoin');
+      await fillContact(page);
+      await page.click('#joinNext');
+      await answerAll(page);
+      await page.click('#joinSubmit');
+      await page.waitForTimeout(600);
+    };
+    const state = page => page.evaluate(() => ({
+      success: !document.getElementById('joinSuccess').hidden,
+      fallback: !!document.querySelector('#joinForm .send-fallback:not([hidden])')
+    }));
+
+    // FormSubmit fails, the backup takes it
+    {
+      const page = await browser.newPage();
+      await withKey(page);
+      await stubFormSubmit(page, false);
+      const backup = [];
+      await page.route('**/api.web3forms.com/**', async route => {
+        backup.push(JSON.parse(route.request().postData() || '{}'));
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' });
+      });
+      await fillAndSend(page);
+      const st = await state(page);
+      check('FormSubmit down: the visitor still sees the sign-up sent', st.success && !st.fallback, JSON.stringify(st));
+      const b = backup[0] || {};
+      check('the backup gets it as an alarm, with every answer', backup.length === 1 && b.access_key === 'test-kljuc'
+        && /^⚠ FormSubmit ne radi/.test(b.subject) && b['Ime i prezime'] === 'Test Klijent'
+        && b['Koji su ti ciljevi?'] === 'Izdefinisati tijelo, Očuvati zdravlje' && /NIJE stigla/.test(b['Zašto rezerva'])
+        && b.replyto === 'test@example.com' && !('_honey' in b), JSON.stringify(b).slice(0, 300));
+      await page.close();
+    }
+    // Both down
+    {
+      const page = await browser.newPage();
+      await withKey(page);
+      await stubFormSubmit(page, false);
+      await page.route('**/api.web3forms.com/**', r => r.abort('connectionfailed'));
+      await fillAndSend(page);
+      const st = await state(page);
+      check('both down: no false success, the other ways are offered', !st.success && st.fallback, JSON.stringify(st));
+      await page.close();
+    }
+    // A bot never reaches the backup
+    {
+      const page = await browser.newPage();
+      await withKey(page);
+      await stubFormSubmit(page, false);
+      let reached = 0;
+      await page.route('**/api.web3forms.com/**', r => { reached++; return r.fulfill({ status: 200, body: '{"success":true}' }); });
+      await page.goto(BASE + '/');
+      await page.evaluate(() => { document.querySelectorAll('input[name="_honey"]').forEach(i => { i.value = 'spam'; }); });
+      await page.click('#navJoin');
+      await fillContact(page);
+      await page.click('#joinNext');
+      await answerAll(page);
+      await page.click('#joinSubmit');
+      await page.waitForTimeout(600);
+      check('a bot caught by the trap never reaches the backup', reached === 0);
+      await page.close();
+    }
+  }
+
   // ---- 5b. Nothing typed is lost: a reload brings the sign-up back.
   {
     console.log('\n5b. A draft survives a reload');
