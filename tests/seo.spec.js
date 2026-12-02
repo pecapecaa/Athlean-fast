@@ -25,8 +25,11 @@ const canonical = page => page.evaluate(() => {
 });
 
 const jsonLd = page => page.evaluate(() =>
-  Array.prototype.map.call(document.querySelectorAll('script[type="application/ld+json"]'), el => {
-    try { return JSON.parse(el.textContent); } catch (e) { return { __parseError: el.textContent.slice(0, 120) }; }
+  Array.prototype.flatMap.call(document.querySelectorAll('script[type="application/ld+json"]'), el => {
+    try {
+      const data = JSON.parse(el.textContent);
+      return data['@graph'] || [data];
+    } catch (e) { return [{ __parseError: el.textContent.slice(0, 120) }]; }
   }));
 
 // The content, read the same way the sitemap generator reads it.
@@ -50,8 +53,14 @@ async function run() {
     check('one canonical, on SITE_ORIGIN', c.count === 1 && c.href === SITE_ORIGIN, JSON.stringify(c));
     const og = await page.getAttribute('meta[property="og:url"]', 'content');
     check('og:url matches it', og === SITE_ORIGIN, og);
-    const org = (await jsonLd(page)).find(x => x['@type'] === 'Organization');
+    await page.waitForTimeout(150);
+    const ld = await jsonLd(page);
+    const org = ld.find(x => x['@type'] === 'Organization' && x.sameAs);
     check('describes the organisation', org && org.url === SITE_ORIGIN && org.name === 'AthLean Fast');
+    check('with its Instagram, contact and founder', org && org.sameAs.some(u => /instagram\.com/.test(u))
+      && org.email && org.telephone && org.founder && ld.some(x => x['@type'] === 'Person' && x['@id'] === org.founder['@id']),
+      JSON.stringify(org && { sameAs: org.sameAs, founder: org.founder }));
+    check('and the website itself', ld.some(x => x['@type'] === 'WebSite' && x.url === SITE_ORIGIN));
   }
 
   // ---- 2. Every level page describes itself.
@@ -69,6 +78,15 @@ async function run() {
       check(l.name.sr, ok, `canonical=${JSON.stringify(c)} plan=${JSON.stringify(plan)}`);
       const title = await page.title();
       check(`${l.name.sr}: the title names the level`, title.includes(l.name.sr), title);
+      const ld = await jsonLd(page);
+      const video = ld.find(x => x['@type'] === 'VideoObject');
+      check(`${l.name.sr}: its clip is described for video search`, video
+        && video.contentUrl === SITE_ORIGIN + l.video && video.duration === 'PT' + l.videoSeconds + 'S'
+        && /^\d{4}-\d\d-\d\dT/.test(video.uploadDate) && video.thumbnailUrl.length > 0
+        && plan.video && plan.video['@id'] === video['@id'], JSON.stringify(video));
+      const crumbs = ld.find(x => x['@type'] === 'BreadcrumbList');
+      check(`${l.name.sr}: breadcrumbs lead back home`, crumbs && crumbs.itemListElement.length === 2
+        && crumbs.itemListElement[0].item === SITE_ORIGIN);
     }
   }
 
@@ -88,6 +106,50 @@ async function run() {
     check('nothing points at a page that does not exist', extra.length === 0, extra.join(', '));
     const robots = fs.readFileSync(path.join(__dirname, '..', 'robots.txt'), 'utf8');
     check('robots.txt points at the sitemap', robots.includes('Sitemap: ' + SITE_ORIGIN + 'sitemap.xml'));
+    const videos = (xml.match(/<video:content_loc>(.*?)<\/video:content_loc>/g) || []).length;
+    check('every level clip is in it as a video', videos === LEVELS.filter(l => l.video).length, `found ${videos}`);
+  }
+
+  // ---- 3b. Locked down, and nothing leaves the site but what has to.
+  {
+    console.log('\n3b. Security and the app manifest');
+    for (const url of ['/', '/' + levelHref(LEVELS[0].id), '/nema-ovoga']) {
+      const p = await browser.newPage();
+      const outside = [];
+      await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective)); });
+      p.on('request', r => { const h = new URL(r.url()).host; if (h !== new URL(BASE).host) outside.push(h); });
+      await p.goto(BASE + url, { waitUntil: 'load' });
+      await p.waitForTimeout(400);
+      const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content').catch(() => null);
+      check(`${url}: a Content-Security-Policy that forbids outside scripts and plugins`,
+        !!csp && /default-src 'self'/.test(csp) && /object-src 'none'/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), csp);
+      const inline = await p.$$eval('script:not([src])', els => els.filter(e => !e.type || /javascript|module/.test(e.type)).map(e => e.textContent));
+      const crypto = require('crypto');
+      const unlisted = inline.filter(code => !csp.includes("'sha256-" + crypto.createHash('sha256').update(code, 'utf8').digest('base64') + "'"));
+      check(`${url}: an inline script runs only by its hash in the policy`, unlisted.length === 0, `${unlisted.length} not listed`);
+      check(`${url}: nothing is blocked by it`, (await p.evaluate(() => window.__csp)).length === 0, JSON.stringify(await p.evaluate(() => window.__csp)));
+      check(`${url}: no request leaves the site (fonts are served from it)`, outside.length === 0, outside.join(', '));
+      await p.close();
+    }
+    // The contact links are written into the HTML too (for search engines and
+    // visitors without JavaScript); they must say what data.js says.
+    const CONTACT = new Function(fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8') + '\n;return CONTACT;')();
+    for (const pageFile of ['index.html', 'nivo.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', pageFile), 'utf8');
+      const links = [...html.matchAll(/<a href="([^"]*)" data-contact="(phone|email|instagram)"[^>]*>([^<]*)<\/a>/g)];
+      const want = { phone: ['tel:' + CONTACT.phoneHref, CONTACT.phone], email: ['mailto:' + CONTACT.email, CONTACT.email],
+        instagram: [CONTACT.instagram.url, CONTACT.instagram.handle] };
+      const wrong = links.filter(([, href, kind, text]) => href !== want[kind][0] || text !== want[kind][1]);
+      check(`${pageFile}: contact links in the HTML match data.js`, links.length >= 3 && wrong.length === 0,
+        wrong.map(w => w[0]).join(' '));
+    }
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site.webmanifest'), 'utf8'));
+    const icons = manifest.icons.filter(i => fs.existsSync(path.join(__dirname, '..', i.src)));
+    check('the app manifest names the site and its icons exist', manifest.name === 'AthLean Fast'
+      && icons.length === manifest.icons.length && manifest.icons.some(i => i.purpose === 'maskable'));
+    const sec = fs.readFileSync(path.join(__dirname, '..', '.well-known', 'security.txt'), 'utf8');
+    const expires = new Date((sec.match(/^Expires: (.*)$/m) || [])[1]);
+    check('security.txt has a contact and has not expired', /^Contact: mailto:/m.test(sec) && expires > new Date(), String(expires));
   }
 
   // ---- 4. An unknown id is not advertised as a real page.

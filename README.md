@@ -38,7 +38,9 @@ Zajedničko: `data.js` (sav sadržaj), `components.js` (kartice i kontakt),
     stranica nivoa
   - bela je za kontrast, zlatna (`--gold`) samo za sitne detalje
   - font je Figtree, besplatna zamena za Proxima Nova koji koristi ShredFast;
-    veličine i debljine su prepisane sa njihovog sajta
+    veličine i debljine su prepisane sa njihovog sajta. Fajlovi su na samom
+    sajtu (`fonts/`, pravila na vrhu `styles.css`), ne na Google Fonts: brže, i ništa o
+    posetiocu ne odlazi Google-u
 - **Logo:** originalni zlatni 3D logo, isečen sa Markove fotografije (bez
   plave pozadine), u `images/` kao WebP i PNG (za starije pregledače):
   - `logo-stacked` je uspravni, kao original (ulaz, stranica 404, pretraga)
@@ -98,16 +100,47 @@ Zajedničko: `data.js` (sav sadržaj), `components.js` (kartice i kontakt),
 Sajt već šalje događaje (prijava otvorena, poslata, napuštena, video
 pušten, viđene sekcije...) za Microsoft Clarity, ali tag se ne učitava dok
 se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
-`index.html` i `nivo.html`. Testovi u `tests/analytics.spec.js` čuvaju
-nazive događaja.
+`analytics.js`, pa `node tools-version.js`. Testovi u
+`tests/analytics.spec.js` čuvaju nazive događaja.
 
 ## Domen
 
 Kad se poveže pravi domen:
 1. Promeniti `SITE_ORIGIN` u `data.js`.
 2. Promeniti canonical i og adrese i JSON-LD u `index.html`, kao i `og:image`
-   u `nivo.html`.
+   u `nivo.html`, i `Canonical` u `.well-known/security.txt`.
 3. Pokrenuti `node tools-sitemap.js`.
+4. Prijaviti sajt u Google Search Console i Bing Webmaster Tools i predati
+   `sitemap.xml`.
+
+## Bezbednost
+
+- **Content-Security-Policy** (meta u svakoj stranici): pregledač izvršava
+  samo skripte sa sajta (i Clarity kad se uključi), podatke šalje samo
+  sajtu, FormSubmit-u i Clarity-ju, a tuđi sadržaj ne može da se ugradi.
+  Ugrađena je samo kratka skripta za ulaz sa logom (mora pre crtanja), i
+  dozvoljena je po otisku (hash) koji `node tools-version.js` upisuje; sve
+  ostalo je u `.js` fajlovima. Novi spoljni servis mora prvo da se doda u
+  tu politiku.
+- Sve što se upisuje u stranicu prolazi kroz `esc()`; ništa što posetilac
+  otkuca ne prikazuje se nazad na stranici.
+- Formulari: polje-zamka za botove (`_honey`) i ograničenja dužine polja.
+- `_config.yml` sklanja testove, alatke i README sa javnog sajta.
+- `.well-known/security.txt`: kontakt za prijavu bezbednosnog problema
+  (važi do datuma u `Expires`, obnoviti pre toga).
+- GitHub Pages ne dozvoljava sopstvena HTTP zaglavlja (HSTS, zabrana
+  ugrađivanja u tuđe stranice); sa pravim domenom to može da doda
+  Cloudflare (besplatno) ispred sajta.
+
+## Pretraga i deljenje
+
+- Strukturirani podaci (schema.org, JSON-LD): na početnoj organizacija,
+  osnivač, sajt, usluga i lokacije (`siteJsonLd` u `data.js`); na stranici
+  nivoa plan treninga, video i putanja (`nivo.js`). Proverava se na
+  search.google.com/test/rich-results.
+- `sitemap.xml` sadrži i videe nivoa (trajanje i datum su u `LEVELS`).
+- `site.webmanifest` i ikonice: sajt može da se doda na početni ekran
+  telefona kao aplikacija.
 
 ## Posle svake izmene stila ili skripte
 

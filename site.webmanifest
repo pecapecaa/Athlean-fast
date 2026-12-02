@@ -1,0 +1,16 @@
+{
+  "name": "AthLean Fast",
+  "short_name": "AthLean Fast",
+  "description": "Kettlebell trening i online mentorstvo: plan treninga i ishrane, baza vježbi i podrška trenera 24/7.",
+  "lang": "sr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#00072d",
+  "theme_color": "#0a0a0b",
+  "icons": [
+    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

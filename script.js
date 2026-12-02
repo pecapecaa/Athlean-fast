@@ -359,6 +359,11 @@ function renderLocations() {
   if (el) el.innerHTML = LOCATIONS.map(loc => locationHtml(loc, currentLang)).join('');
 }
 
+// Structured data for search engines, built from data.js (siteJsonLd).
+function renderSiteJsonLd() {
+  setPageJsonLd(siteJsonLd());
+}
+
 function renderAll() {
   renderFeatures('resultsGrid', RESULTS);
   renderLevels();
@@ -430,7 +435,7 @@ function renderQuestions() {
     return `
       <label class="field join-question" data-question="${q.id}">
         <span>${esc(t(q.label))}${optional}</span>
-        <textarea id="q_${q.id}" rows="3" data-clarity-mask="true"
+        <textarea id="q_${q.id}" rows="3" maxlength="1500" data-clarity-mask="true"
           placeholder="${q.placeholder ? esc(t(q.placeholder)) : ''}"></textarea>
       </label>`;
   }).join('');
@@ -1150,6 +1155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('contactForm').addEventListener('submit', submitContact);
   applyContact();
+  renderSiteJsonLd();
 
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (err) { /* storage off */ }

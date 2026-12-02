@@ -1,0 +1,11 @@
+# GitHub Pages (Jekyll): šta se ne objavljuje. Testovi, alatke i README su
+# za razvoj i ne treba da budu javni na sajtu; .well-known (security.txt)
+# mora da bude, a Jekyll fascikle sa tačkom inače preskače.
+include:
+  - .well-known
+exclude:
+  - README.md
+  - tests
+  - tools-version.js
+  - tools-sitemap.js
+  - _config.yml

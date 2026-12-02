@@ -1,27 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://pecapecaa.github.io/Athlean-fast/</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://pecapecaa.github.io/Athlean-fast/nivo?n=pocetni</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <video:video>
+      <video:thumbnail_loc>https://pecapecaa.github.io/Athlean-fast/images/nivoi/pocetni.webp</video:thumbnail_loc>
+      <video:title>AthLean Fast: Početni nivo, primjer treninga</video:title>
+      <video:description>Učiš osnovne pokrete sa kettlebellom i vlastitim tijelom. Gradiš tehniku, naviku i kondiciju bez preopterećenja.</video:description>
+      <video:content_loc>https://pecapecaa.github.io/Athlean-fast/videos/pocetni.mp4</video:content_loc>
+      <video:duration>56</video:duration>
+      <video:publication_date>2026-11-29T12:00:00+01:00</video:publication_date>
+    </video:video>
   </url>
   <url>
     <loc>https://pecapecaa.github.io/Athlean-fast/nivo?n=srednji</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <video:video>
+      <video:thumbnail_loc>https://pecapecaa.github.io/Athlean-fast/images/nivoi/srednji.webp</video:thumbnail_loc>
+      <video:title>AthLean Fast: Srednji nivo, primjer treninga</video:title>
+      <video:description>Veći tempo i složeniji pokreti. Gradiš mišić, topiš salo i podižeš kondiciju.</video:description>
+      <video:content_loc>https://pecapecaa.github.io/Athlean-fast/videos/srednji.mp4</video:content_loc>
+      <video:duration>46</video:duration>
+      <video:publication_date>2026-11-29T12:00:00+01:00</video:publication_date>
+    </video:video>
   </url>
   <url>
     <loc>https://pecapecaa.github.io/Athlean-fast/nivo?n=napredni</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <video:video>
+      <video:thumbnail_loc>https://pecapecaa.github.io/Athlean-fast/images/nivoi/napredni.webp</video:thumbnail_loc>
+      <video:title>AthLean Fast: Napredni nivo, primjer treninga</video:title>
+      <video:description>Teški kompleksi sa 2 kettlebella i eksplozivni pokreti. Atletski izvajano tijelo na najvišem nivou.</video:description>
+      <video:content_loc>https://pecapecaa.github.io/Athlean-fast/videos/napredni.mp4</video:content_loc>
+      <video:duration>47</video:duration>
+      <video:publication_date>2026-11-29T12:00:00+01:00</video:publication_date>
+    </video:video>
   </url>
 </urlset>

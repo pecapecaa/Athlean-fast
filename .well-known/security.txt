@@ -1,0 +1,5 @@
+# Prijava bezbednosnog problema na sajtu AthLean Fast / Report a security issue
+Contact: mailto:petar.vasiljevic.dev@gmail.com
+Expires: 2027-11-30T23:00:00.000Z
+Preferred-Languages: sr, en
+Canonical: https://pecapecaa.github.io/Athlean-fast/.well-known/security.txt

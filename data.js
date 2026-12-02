@@ -66,6 +66,8 @@ const RESULTS = [
 
 // ===== Nivoi =====
 // video: snimak primera treninga, uspravan, sve vežbe redom (videos/).
+// videoSeconds, videoDate: trajanje i datum snimka, za Google (video u
+// rezultatima pretrage i sitemap.xml); menjaju se zajedno sa snimkom.
 // poster: kadar iz njega; stoji dok se snimak ne pusti. thumb: isti kadar,
 // manji, za karticu na početnoj. thumbPos (nije obavezno): koji deo kadra
 // kartica pokazuje kad ga seče, npr. '50% 10%' drži gornji deo (lice,
@@ -85,7 +87,9 @@ const LEVELS = [
     poster: 'images/nivoi/pocetni.webp',
     thumb: 'images/nivoi/pocetni-720.webp',
     thumbPos: '50% 20%',
-    video: 'videos/pocetni.mp4'
+    video: 'videos/pocetni.mp4',
+    videoSeconds: 56,
+    videoDate: '2026-11-29'
   },
   {
     id: 'srednji',
@@ -101,7 +105,9 @@ const LEVELS = [
     poster: 'images/nivoi/srednji.webp',
     thumb: 'images/nivoi/srednji-720.webp',
     thumbPos: '50% 4%',
-    video: 'videos/srednji.mp4'
+    video: 'videos/srednji.mp4',
+    videoSeconds: 46,
+    videoDate: '2026-11-29'
   },
   {
     id: 'napredni',
@@ -117,7 +123,9 @@ const LEVELS = [
     poster: 'images/nivoi/napredni.webp',
     thumb: 'images/nivoi/napredni-720.webp',
     thumbPos: '50% 58%',
-    video: 'videos/napredni.mp4'
+    video: 'videos/napredni.mp4',
+    videoSeconds: 47,
+    videoDate: '2026-11-29'
   }
 ];
 
@@ -451,4 +459,74 @@ function setPageJsonLd(data) {
   document.head.appendChild(el);
 }
 
-const PROVIDER = { '@type': 'Organization', name: BRAND, url: SITE_ORIGIN };
+const ORG_ID = SITE_ORIGIN + '#organization';
+const PROVIDER = { '@type': 'Organization', '@id': ORG_ID, name: BRAND, url: SITE_ORIGIN };
+
+// "30 min" -> "PT30M", 56 -> "PT56S": trajanja kako ih schema.org traži.
+const isoMinutes = text => 'PT' + parseInt(text, 10) + 'M';
+const isoSeconds = secs => 'PT' + Math.round(secs) + 'S';
+
+// Ko stoji iza sajta, za pretraživače: organizacija, osnivač, sajt, usluga
+// i lokacije. Sve iz podataka u ovom fajlu, da se ne razilazi sa stranicom.
+function siteJsonLd() {
+  const founder = {
+    '@type': 'Person',
+    '@id': SITE_ORIGIN + '#marko',
+    name: 'Marko Simović',
+    jobTitle: 'Osnivač AthLean Fast',
+    image: absUrl('images/trener.jpg'),
+    sameAs: [CONTACT.instagram.url],
+    worksFor: { '@id': ORG_ID }
+  };
+  const places = LOCATIONS.filter(l => l.map).map(l => ({
+    '@type': 'Place',
+    name: l.name.sr + ', ' + l.place.sr,
+    hasMap: l.map,
+    address: { '@type': 'PostalAddress', addressLocality: l.place.sr, addressCountry: 'BA' }
+  }));
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': ORG_ID,
+        name: BRAND,
+        url: SITE_ORIGIN,
+        logo: { '@type': 'ImageObject', url: absUrl('images/logo-stacked.png'), width: 900, height: 682 },
+        image: absUrl('images/og-share.jpg'),
+        description: 'Sistem treninga sa vlastitim tijelom i kettlebellom. Online mentorstvo: plan ishrane, plan treninga, baza vježbi i podrška trenera 24/7.',
+        email: CONTACT.email,
+        telephone: CONTACT.phoneHref,
+        sameAs: [CONTACT.instagram.url],
+        founder: { '@id': founder['@id'] },
+        location: places,
+        areaServed: [{ '@type': 'Country', name: 'Bosna i Hercegovina' }, { '@type': 'Country', name: 'Srbija' }],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer service',
+          telephone: CONTACT.phoneHref,
+          email: CONTACT.email,
+          availableLanguage: ['sr', 'en']
+        }
+      },
+      founder,
+      {
+        '@type': 'WebSite',
+        '@id': SITE_ORIGIN + '#website',
+        url: SITE_ORIGIN,
+        name: BRAND,
+        inLanguage: 'sr',
+        publisher: { '@id': ORG_ID }
+      },
+      {
+        '@type': 'Service',
+        name: 'Online mentorstvo AthLean Fast',
+        serviceType: 'Online fitnes mentorstvo',
+        description: 'Plan treninga sa kettlebellom i vlastitim tijelom, plan ishrane, baza vježbi i podrška trenera 24/7, za početni, srednji i napredni nivo.',
+        provider: { '@id': ORG_ID },
+        areaServed: ['Bosna i Hercegovina', 'Srbija'],
+        availableChannel: { '@type': 'ServiceChannel', serviceUrl: SITE_ORIGIN }
+      }
+    ]
+  };
+}

@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Bezbednost: pregledač izvršava samo skripte sa ovog sajta (i Clarity
+       kad se uključi), šalje podatke samo ovde, FormSubmit-u i Clarity-ju, i
+       ne dozvoljava ugrađivanje tuđeg sadržaja. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.clarity.ms https://c.bing.com; media-src 'self'; connect-src 'self' https://formsubmit.co https://*.clarity.ms https://c.bing.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- Naslov, opis i OG tagove prepisuje nivo.js kad zna o kom nivou je reč.
        Ovo vidi skrejper bez JavaScript-a. -->
   <title>Nivo treninga | AthLean Fast</title>
@@ -12,6 +17,9 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
   <link rel="apple-touch-icon" href="favicon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <meta name="application-name" content="AthLean Fast">
+  <meta name="apple-mobile-web-app-title" content="AthLean Fast">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AthLean Fast">
@@ -19,42 +27,19 @@
   <meta property="og:title" content="Nivo treninga | AthLean Fast">
   <meta property="og:description" content="Primjer treninga i opis nivoa utreniranosti u AthLean Fast programu.">
   <meta property="og:image" content="https://pecapecaa.github.io/Athlean-fast/images/og-share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="AthLean Fast: izgradi atletsko tijelo, brzo">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null"
-    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
-  <noscript>
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
-  </noscript>
-  <link rel="stylesheet" href="styles.css?v=cf7aed05">
+  <link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=500ce15f">
   <link rel="stylesheet" href="detail.css?v=27b9fc7f">
 
-  <script>
-    // Microsoft Clarity: kad se upiše ID projekta (clarity.microsoft.com), tag
-    // se učitava i događaji ispod počinju da stižu. Prazno: ništa se ne šalje.
-    var CLARITY_ID = '';
-    if (CLARITY_ID) {
-      (function (c, l, a, r, i, t, y) {
-        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
-        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
-        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
-      })(window, document, 'clarity', 'script', CLARITY_ID);
-    }
-    window.clEvent = function (name) {
-      try { if (window.clarity) window.clarity('event', name); } catch (e) {}
-    };
-    window.clTag = function (key, value) {
-      try { if (window.clarity) window.clarity('set', key, String(value).slice(0, 255)); } catch (e) {}
-    };
-    window.clKeep = function (reason) {
-      try { if (window.clarity) window.clarity('upgrade', reason); } catch (e) {}
-    };
-  </script>
 </head>
 <body class="page-detail page-level">
+  <noscript>
+    <p class="noscript-note">Za pun prikaz sajta uključi JavaScript. Kontakt: <a href="tel:+38765263009">+387&nbsp;65&nbsp;263&nbsp;009</a> · <a href="mailto:markosima14@gmail.com">markosima14@gmail.com</a></p>
+  </noscript>
   <a class="skip-link" href="#main">Preskoči na sadržaj</a>
 
   <nav class="navbar navbar--solid" id="navbar" aria-label="Glavni meni">
@@ -84,7 +69,7 @@
     <div id="levelNotFound" class="wp-404" hidden>
       <div class="container wp-404-inner">
         <div class="section-kicker">404</div>
-        <h1 class="section-title">Ovaj nivo ne postoji</h1>
+        <h2 class="section-title">Ovaj nivo ne postoji</h2>
         <p>Link je možda zastario. Pogledaj sve nivoe na početnoj stranici.</p>
         <a href="./#levels" class="btn btn-primary">Svi nivoi</a>
       </div>
@@ -185,9 +170,9 @@
       </a>
       <p class="footer-tagline"><span>Atletski izvajano tijelo. Brzo do rezultata.</span><span>Može svako, bilo kada, bilo gdje.</span></p>
       <ul class="footer-contact">
-        <li><a href="#" data-contact="phone"></a></li>
-        <li><a href="#" data-contact="email"></a></li>
-        <li><a href="#" data-contact="instagram" target="_blank" rel="noopener"></a></li>
+        <li><a href="tel:+38765263009" data-contact="phone">+387 65 263 009</a></li>
+        <li><a href="mailto:markosima14@gmail.com" data-contact="email">markosima14@gmail.com</a></li>
+        <li><a href="https://www.instagram.com/sima.markoo/" data-contact="instagram" target="_blank" rel="noopener">@sima.markoo</a></li>
       </ul>
       <div class="footer-bottom">
         <p>&copy; 2026 AthLean Fast. Sva prava zadržana.</p>
@@ -204,9 +189,10 @@
     </a>
   </aside>
 
-  <script src="data.js?v=e430a746"></script>
+  <script src="analytics.js?v=038baa42"></script>
+  <script src="data.js?v=8d42de20"></script>
   <script src="components.js?v=869b9147"></script>
   <script src="detail.js?v=34dfb36f"></script>
-  <script src="nivo.js?v=7e4839d5"></script>
+  <script src="nivo.js?v=d8e9903e"></script>
 </body>
 </html>

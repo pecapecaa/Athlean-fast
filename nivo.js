@@ -49,17 +49,48 @@ function render(level, detail) {
   setMeta('meta[property="og:description"]', description);
   setCanonical(levelHref(level.id));
 
-  // ExercisePlan is what this page is: a sample plan for one level. Only
-  // facts the data actually holds are emitted.
+  // For search engines: the page is a sample exercise plan for one level,
+  // with its video (Google can show it as a video result) and the way back
+  // to the home page. Only facts the data actually holds are emitted.
+  const url = absUrl(levelHref(level.id));
+  const moves = detail.workout.filter(m => m.dose).map(m => m.name);
+  const reps = detail.workout.map(m => parseInt(m.dose, 10)).filter(n => n > 0);
+  const clipLd = level.video && level.videoSeconds && level.videoDate ? {
+    '@type': 'VideoObject',
+    '@id': url + '#video',
+    name: BRAND + ': ' + name + ', primjer treninga',
+    description: description + ' Vježbe redom: ' + moves.join(', ') + '.',
+    thumbnailUrl: [absUrl(level.poster), absUrl(level.thumb || level.poster)],
+    contentUrl: absUrl(level.video),
+    uploadDate: level.videoDate + 'T12:00:00+01:00',
+    duration: isoSeconds(level.videoSeconds),
+    inLanguage: 'sr',
+    publisher: PROVIDER
+  } : null;
   setPageJsonLd({
     '@context': 'https://schema.org',
-    '@type': 'ExercisePlan',
-    name: BRAND + ': ' + name,
-    description: description,
-    url: absUrl(levelHref(level.id)),
-    image: absUrl(level.poster),
-    activityDuration: level.duration,
-    provider: PROVIDER
+    '@graph': [
+      Object.assign({
+        '@type': 'ExercisePlan',
+        '@id': url + '#plan',
+        name: BRAND + ': ' + name,
+        description: description,
+        url: url,
+        image: absUrl(level.poster),
+        inLanguage: 'sr',
+        activityDuration: isoMinutes(level.duration),
+        exerciseType: 'Kettlebell: ' + moves.join(', '),
+        provider: PROVIDER
+      }, reps.length ? { repetitions: reps[0] } : {}, clipLd ? { video: { '@id': clipLd['@id'] } } : {}),
+      clipLd,
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: BRAND, item: SITE_ORIGIN },
+          { '@type': 'ListItem', position: 2, name: name, item: url }
+        ]
+      }
+    ].filter(Boolean)
   });
 
   document.getElementById('wpStage').innerHTML = stageMedia(level);

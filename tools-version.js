@@ -25,15 +25,30 @@ const hashOf = (page, file) => crypto.createHash('sha1')
 const check = process.argv.includes('--check');
 const stale = [];
 
+// An inline script runs only if its hash is in the page's
+// Content-Security-Policy. Any edit to the script changes the hash, so the
+// hashes are rewritten here, from the scripts themselves.
+const INLINE = /<script>([\s\S]*?)<\/script>/g;
+const CSP = /(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src 'self')((?: 'sha256-[^']+')*)/;
+function withScriptHashes(page, html) {
+  const hashes = [...html.matchAll(INLINE)]
+    .map(m => "'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
+  const m = html.match(CSP);
+  if (!m) return html;
+  const fresh = hashes.map(h => ' ' + h).join('');
+  if (m[2] !== fresh) stale.push(`${page}: inline script hashes in the Content-Security-Policy`);
+  return html.replace(CSP, (whole, head) => head + fresh);
+}
+
 for (const page of PAGES) {
   const pagePath = path.join(ROOT, page);
   if (!fs.existsSync(pagePath)) continue;
   const html = fs.readFileSync(pagePath, 'utf8');
-  const out = html.replace(ASSET, (whole, attr, file, version) => {
+  const out = withScriptHashes(page, html.replace(ASSET, (whole, attr, file, version) => {
     const fresh = hashOf(page, file);
     if (fresh !== version) stale.push(`${page}: ${file}?v=${version} (current ${fresh})`);
     return `${attr}="${file}?v=${fresh}"`;
-  });
+  }));
   if (!check && out !== html) fs.writeFileSync(pagePath, out);
 }
 
