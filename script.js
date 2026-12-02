@@ -368,7 +368,11 @@ function renderLocations() {
 }
 
 // The level page's own files (listed in <template id="levelPageFiles">) are
-// fetched once the home page has loaded and the browser is idle.
+// fetched a little after the home page has loaded, once the logo on arrival
+// has given way and the browser is idle: nobody opens a level sooner, and
+// nothing is taken from what is drawn first.
+const LEVEL_PREFETCH_AFTER = 3500; // ms after load
+
 function prefetchLevelPageFiles() {
   const list = document.getElementById('levelPageFiles');
   if (!list || (navigator.connection && navigator.connection.saveData)) return;
@@ -378,7 +382,8 @@ function prefetchLevelPageFiles() {
     link.href = item.getAttribute('href');
     document.head.appendChild(link);
   });
-  const whenIdle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500));
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : go());
+  const whenIdle = () => setTimeout(idle, LEVEL_PREFETCH_AFTER);
   if (document.readyState === 'complete') whenIdle();
   else window.addEventListener('load', whenIdle, { once: true });
 }

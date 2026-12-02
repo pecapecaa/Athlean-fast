@@ -431,7 +431,7 @@ async function run() {
     const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
     await page.goto(BASE + '/#levels', { waitUntil: 'load' });
     const early = await page.$$eval('link[rel="prefetch"]', els => els.length);
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(5500);
     const ahead = await page.$$eval('link[rel="prefetch"]', els => els.map(e => e.getAttribute('href')));
     check('nothing is fetched ahead while the page itself is loading', early === 0, `${early} early`);
     check('its stylesheet and scripts are fetched once the page is idle', ['detail.css', 'detail.js', 'nivo.js']
