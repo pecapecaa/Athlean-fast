@@ -425,6 +425,32 @@ async function run() {
     await page.close();
   }
 
+  // ---- 11b. A clip that cannot be loaded leaves the cover and a way to retry.
+  {
+    console.log('\n11b. A clip that will not load');
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let block = true;
+    await page.route(/videos\/.*\.mp4/, route => (block ? route.abort('connectionfailed') : route.continue()));
+    await page.goto(`${BASE}/nivo?n=${LEVEL}`);
+    await page.waitForTimeout(300);
+    await page.click('#wpPlay');
+    await page.waitForTimeout(800);
+    const state = () => page.evaluate(() => ({
+      button: !document.getElementById('wpPlay').hidden,
+      note: !!document.querySelector('.wp-clip-note:not([hidden])'),
+      controls: document.getElementById('wpVideo').controls
+    }));
+    const s1 = await state();
+    check('the cover stays, with a note and the play button to try again', s1.button && s1.note && !s1.controls, JSON.stringify(s1));
+    block = false;
+    await page.click('#wpPlay');
+    await page.waitForTimeout(1500);
+    const s2 = await state();
+    const playing = await page.$eval('#wpVideo', v => !v.paused);
+    check('once the connection is back, the same button plays it', playing && !s2.note, JSON.stringify(s2));
+    await page.close();
+  }
+
   // ---- 12. The level page is ready before it is opened.
   {
     console.log('\n12. Level page fetched ahead');

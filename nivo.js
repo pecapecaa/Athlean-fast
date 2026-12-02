@@ -159,15 +159,37 @@ function render(level, detail) {
   document.getElementById('levelArticle').hidden = false;
 }
 
+// If the clip cannot be loaded (no connection, the server down), the cover
+// stays with a short note and the button tries again: never a dead player.
 function wirePlay(video, button) {
   if (!button) return;
+  const note = document.createElement('p');
+  note.className = 'wp-clip-note';
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  note.textContent = 'Video trenutno ne može da se učita. Pritisni da pokušaš ponovo.';
+  video.parentElement.appendChild(note);
+  const failed = () => {
+    video.controls = false;
+    button.hidden = false;
+    note.hidden = false;
+  };
+
   button.addEventListener('click', () => {
+    note.hidden = true;
+    if (video.error) video.load();
     video.controls = true;
     const attempt = video.play();
-    if (attempt && attempt.catch) attempt.catch(() => { /* the player's controls are there now */ });
+    // Refused for autoplay rules or interrupted is not a failure; the rest is.
+    if (attempt && attempt.catch) {
+      attempt.catch(err => {
+        if (!err || (err.name !== 'NotAllowedError' && err.name !== 'AbortError')) failed();
+      });
+    }
     button.hidden = true;
   });
-  video.addEventListener('play', () => { video.controls = true; button.hidden = true; });
+  video.addEventListener('error', failed);
+  video.addEventListener('play', () => { video.controls = true; button.hidden = true; note.hidden = true; });
   video.addEventListener('ended', () => { button.hidden = false; });
 }
 

@@ -31,7 +31,13 @@ const MSG = {
   },
   messageFill: { sr: 'Popuni ime, email i poruku', en: 'Please fill in your name, email and message' },
   messageSent: { sr: 'Poruka je poslata!', en: 'Message sent!' },
-  messageFailed: { sr: 'Greška pri slanju poruke. Pokušaj ponovo.', en: 'The message could not be sent. Please try again.' }
+  messageFailed: { sr: 'Greška pri slanju poruke. Pokušaj ponovo.', en: 'The message could not be sent. Please try again.' },
+  fallbackTitle: {
+    sr: 'Slanje trenutno ne prolazi. Pošalji isto direktno, ništa od upisanog se ne gubi:',
+    en: 'Sending is not getting through right now. Send the same directly, everything you typed is kept:'
+  },
+  fallbackMail: { sr: 'Pošalji mejlom', en: 'Send by email' },
+  fallbackCall: { sr: 'Pozovi', en: 'Call' }
 };
 
 const JOIN_STEPS = {
@@ -517,16 +523,21 @@ function setJoinStep(step) {
   document.getElementById('joinModal').scrollTop = 0;
 }
 
+// Where a sign-up was opened from travels into the email and the analytics,
+// and it can come from the address bar: only a short plain label is kept.
+const SOURCE_RE = /^[a-z0-9_-]{1,40}$/i;
+
 function openJoin(opts) {
   const o = opts || {};
-  join.source = o.source || 'nepoznato';
+  join.source = SOURCE_RE.test(o.source || '') ? o.source : 'nepoznato';
+  if (o.level && !LEVELS.some(l => l.id === o.level)) o.level = null;
   join.opener = document.activeElement;
   join.sent = false;
   document.getElementById('joinFormWrap').hidden = false;
   document.getElementById('joinSuccess').hidden = true;
   document.getElementById('joinProgress').hidden = false;
   setJoinStep(1);
-  if (o.level && LEVELS.some(l => l.id === o.level)) setAnswer('nivo', o.level);
+  if (o.level) setAnswer('nivo', o.level);
 
   clTag('prijava_izvor', join.source);
   if (o.level) clTag('nivo', o.level);
@@ -612,6 +623,69 @@ function answerLabel(q, value) {
   }).join(', ');
 }
 
+// ===== Sending =====
+// FormSubmit is the one outside service the site needs. If it is slow, down
+// or the visitor is offline, the visitor must never be left on "Slanje…"
+// nor lose what they typed: the send gives up after SEND_TIMEOUT, and the
+// form then offers to send the same thing by email, Viber or a call.
+const SEND_TIMEOUT = 15000; // ms
+
+async function sendForm(payload) {
+  if (navigator.onLine === false) throw new Error('offline');
+  const abort = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = abort ? setTimeout(() => abort.abort(), SEND_TIMEOUT) : 0;
+  try {
+    const res = await fetch(FORMSUBMIT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: abort ? abort.signal : undefined
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.success !== 'true' && data.success !== true) throw new Error('FormSubmit error');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// What was typed, as plain lines for an email body ("Ime: Ana"...). The
+// service's own fields (_subject, _honey...) are left out.
+function payloadLines(payload) {
+  return Object.keys(payload)
+    .filter(key => key.charAt(0) !== '_')
+    .map(key => key + ': ' + payload[key]);
+}
+
+// Under the send button: the same message by email (already written out),
+// by chat or by phone. Shown only after a failed send.
+function showSendFallback(form, subject, payload) {
+  let box = form.querySelector('.send-fallback');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'send-fallback';
+    box.setAttribute('role', 'status');
+    form.appendChild(box);
+  }
+  const app = CHATS[CONTACT.chat] ? CONTACT.chat : 'whatsapp';
+  const body = payloadLines(payload).join('\n').slice(0, 1800);
+  const mail = 'mailto:' + CONTACT.email + '?subject=' + encodeURIComponent(subject)
+    + '&body=' + encodeURIComponent(body);
+  box.innerHTML = '<p>' + esc(t(MSG.fallbackTitle)) + '</p>'
+    + '<div class="send-fallback-links">'
+    + '<a class="btn btn-primary" data-fallback="mail" href="' + esc(mail) + '">' + esc(t(MSG.fallbackMail)) + '</a>'
+    + '<a class="btn btn-outline" data-fallback="chat" href="' + esc(CHATS[app].href()) + '"'
+    + (CHATS[app].newTab ? ' target="_blank" rel="noopener"' : '') + '>' + esc(CHATS[app].name) + '</a>'
+    + '<a class="btn btn-outline" data-fallback="phone" href="tel:' + esc(CONTACT.phoneHref) + '">' + esc(t(MSG.fallbackCall)) + '</a>'
+    + '</div>';
+  box.hidden = false;
+}
+
+function hideSendFallback(form) {
+  const box = form.querySelector('.send-fallback');
+  if (box) box.hidden = true;
+}
+
 // The trap field a person never sees; a bot fills it, and FormSubmit drops
 // any submission that carries it.
 const honey = form => (form.querySelector('[name="_honey"]') || {}).value || '';
@@ -665,22 +739,18 @@ async function submitJoin(e) {
   submitBtn.disabled = true;
   submitBtn.textContent = t(MSG.sending);
 
+  const joinForm = document.getElementById('joinForm');
+  hideSendFallback(joinForm);
   try {
-    const res = await fetch(FORMSUBMIT_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data.success !== 'true' && data.success !== true) throw new Error('FormSubmit error');
+    await sendForm(payload);
   } catch (err) {
     // Never claim a success we cannot verify: everything typed stays in the
-    // form so the person can simply press send again.
+    // form so the person can simply press send again, or send it another way.
     console.error('Join submission failed:', err);
     clKeep('prijava_neuspjesna');
     clEvent('prijava_neuspjesna');
     showToast(t(MSG.joinFailed), false);
+    showSendFallback(joinForm, BRAND + ' | Prijava | ' + d.name, payload);
     submitBtn.disabled = false;
     submitBtn.textContent = originalText;
     return;
@@ -714,28 +784,25 @@ async function submitContact(e) {
   const originalText = btn.textContent;
   btn.disabled = true;
   btn.textContent = t(MSG.sending);
+  const payload = {
+    _subject: BRAND + ' | Poruka: ' + subject,
+    _template: 'table',
+    _captcha: 'false',
+    _honey: honey(form),
+    _replyto: email,
+    'Ime': name, 'Email': email, 'Naslov': subject, 'Poruka': message
+  };
+  hideSendFallback(form);
   try {
-    const res = await fetch(FORMSUBMIT_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        _subject: BRAND + ' | Poruka: ' + subject,
-        _template: 'table',
-        _captcha: 'false',
-        _honey: honey(form),
-        _replyto: email,
-        'Ime': name, 'Email': email, 'Naslov': subject, 'Poruka': message
-      })
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data.success !== 'true' && data.success !== true) throw new Error('FormSubmit error');
+    await sendForm(payload);
     clEvent('poruka_poslata');
     showToast(t(MSG.messageSent));
     form.reset();
   } catch (err) {
     console.error('Contact submission failed:', err);
+    clEvent('poruka_neuspjesna');
     showToast(t(MSG.messageFailed), false);
+    showSendFallback(form, BRAND + ' | ' + subject, payload);
   } finally {
     btn.disabled = false;
     btn.textContent = originalText;

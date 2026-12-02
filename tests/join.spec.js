@@ -210,6 +210,55 @@ async function run() {
     check('the answers are still there', await checked(page, 'cilj') === 'definicija,zdravlje');
     check('the send button works again',
       await page.evaluate(() => !document.getElementById('joinSubmit').disabled));
+    const way = await page.evaluate(() => {
+      const box = document.querySelector('#joinForm .send-fallback');
+      if (!box || box.hidden) return null;
+      const href = k => (box.querySelector('[data-fallback="' + k + '"]') || {}).getAttribute
+        ? box.querySelector('[data-fallback="' + k + '"]').getAttribute('href') : '';
+      return { mail: decodeURIComponent(href('mail')), chat: href('chat'), phone: href('phone') };
+    });
+    check('it offers to send the same by email, chat or phone', !!way && /^mailto:/.test(way.mail)
+      && /^(viber:|https:\/\/wa\.me)/.test(way.chat) && /^tel:/.test(way.phone), JSON.stringify(way));
+    check('the email is already written out with the answers', !!way && /Test Klijent/.test(way.mail)
+      && /Izdefinisati tijelo, Očuvati zdravlje/.test(way.mail) && !/_honey|_template/.test(way.mail));
+    await page.close();
+  }
+  {
+    // The service unreachable (connection cut) or the visitor offline.
+    for (const [label, setup] of [
+      ['the service cannot be reached', page => page.route('**/formsubmit.co/**', r => r.abort('connectionfailed'))],
+      ['the visitor is offline', page => page.context().setOffline(true)]
+    ]) {
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      await page.goto(BASE + '/');
+      await page.click('#navJoin');
+      await fillContact(page);
+      await page.click('#joinNext');
+      await answerAll(page);
+      await setup(page);
+      await page.click('#joinSubmit');
+      await page.waitForTimeout(500);
+      const shown = await page.evaluate(() => {
+        const box = document.querySelector('#joinForm .send-fallback');
+        return !!box && !box.hidden && document.getElementById('joinSuccess').hidden && !document.getElementById('joinSubmit').disabled;
+      });
+      check(`when ${label}: no false success, the other ways are offered`, shown);
+      await ctx.close();
+    }
+    // The message form does the same.
+    const page = await browser.newPage();
+    await stubFormSubmit(page, false);
+    await page.goto(BASE + '/');
+    await page.fill('#cName', 'Ana'); await page.fill('#cEmail', 'ana@example.com'); await page.fill('#cMessage', 'Pitanje o treningu');
+    await page.click('#contactForm button[type="submit"]');
+    await page.waitForTimeout(400);
+    const mail = await page.evaluate(() => {
+      const a = document.querySelector('#contactForm .send-fallback [data-fallback="mail"]');
+      return a ? decodeURIComponent(a.getAttribute('href')) : '';
+    });
+    check('a failed message offers the same, with the message in the email', /Pitanje o treningu/.test(mail)
+      && await page.inputValue('#cMessage') === 'Pitanje o treningu');
     await page.close();
   }
 

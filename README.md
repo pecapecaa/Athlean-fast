@@ -125,12 +125,27 @@ Kad se poveže pravi domen:
 - Sve što se upisuje u stranicu prolazi kroz `esc()`; ništa što posetilac
   otkuca ne prikazuje se nazad na stranici.
 - Formulari: polje-zamka za botove (`_honey`) i ograničenja dužine polja.
+- Iz adrese stranice u mejl i analitiku ulazi samo kratka oznaka izvora
+  (slova, brojevi, `-`, `_`) i nivo koji postoji; sve ostalo se odbacuje.
 - `_config.yml` sklanja testove, alatke i README sa javnog sajta.
 - `.well-known/security.txt`: kontakt za prijavu bezbednosnog problema
   (važi do datuma u `Expires`, obnoviti pre toga).
 - GitHub Pages ne dozvoljava sopstvena HTTP zaglavlja (HSTS, zabrana
   ugrađivanja u tuđe stranice); sa pravim domenom to može da doda
   Cloudflare (besplatno) ispred sajta.
+
+## Samostalnost (kad nešto spolja ne radi)
+
+- Fontovi, slike i videi su na samom sajtu; jedina spoljna usluga od koje
+  nešto zavisi je FormSubmit (slanje formulara).
+- Slanje odustaje posle 15 s (`SEND_TIMEOUT`), a i odmah kad nema
+  interneta. Tada se ništa upisano ne gubi, a ispod dugmeta se nudi isto
+  mejlom (već napisan), Viberom ili pozivom.
+- Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
+- Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa
+  porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još
+  jednom, a dok ne stignu stoji okvir sa krilima.
+- Greške kod posetilaca idu u analitiku (`js_greska`) kad se uključi Clarity.
 
 ## Pretraga i deljenje
 
