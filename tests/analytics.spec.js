@@ -193,6 +193,18 @@ async function run() {
     await page.close();
   }
 
+  // ---- 7a. An error on a visitor's device is reported, with where it was.
+  {
+    console.log('\n7a. Errors in the field');
+    const page = await fresh();
+    await page.goto(BASE + '/');
+    await page.evaluate(() => setTimeout(() => { throw new Error('probna greška'); }, 0));
+    await page.waitForTimeout(150);
+    check('a script error becomes a js_greska event', (await events(page)).includes('js_greska'));
+    check('with its message attached', /probna greška/.test((await tags(page)).greska || ''), JSON.stringify(await tags(page)));
+    await page.close();
+  }
+
   // ---- 7b. A client's mail counts; the site maker's line does not.
   {
     console.log('\n7b. Mail clicks');

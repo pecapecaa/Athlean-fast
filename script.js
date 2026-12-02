@@ -11,6 +11,7 @@ let currentLang = 'sr';
 // ===== Text set from script =====
 const MSG = {
   before: { sr: 'Prije', en: 'Before' },
+  transformation: { sr: 'transformacija za', en: 'transformation in' },
   after: { sr: 'Poslije', en: 'After' },
   reel: {
     sr: 'AthLean Fast rezultati: prevuci ili koristi strelice',
@@ -66,10 +67,17 @@ function reelCaptionHtml(item) {
         item.detail ? `<span class="reel-detail">${esc(t(item.detail))}</span>` : ''}</figcaption>`;
 }
 
-function shotHtml(src, label, after, hidden) {
+// The photo's description says what it shows: "Prije: transformacija za
+// 12 mjeseci, −20 kg" (for screen readers and image search).
+function shotAlt(item, label) {
+  const facts = [item.period && t(item.period), item.result && t(item.result), item.detail && t(item.detail)].filter(Boolean);
+  return t(label) + ': ' + t(MSG.transformation) + (facts.length ? ' ' + facts.join(', ') : '');
+}
+
+function shotHtml(src, label, after, hidden, alt) {
   return `
         <div class="transformation-shot img-wait">
-          <img data-src="${esc(src)}" alt="${hidden ? '' : esc(t(label))}" decoding="async">
+          <img data-src="${esc(src)}" alt="${hidden ? '' : esc(alt || t(label))}" decoding="async">
           <span class="shot-label shot-label--${after ? 'after' : 'before'}">${esc(t(label))}</span>
         </div>`;
 }
@@ -79,7 +87,7 @@ function shotHtml(src, label, after, hidden) {
 function reelCardHtml(item, copy) {
   return `
     <figure class="reel-card"${copy ? ' aria-hidden="true"' : ''}>
-      <div class="transformation-pair">${shotHtml(item.before, MSG.before, false, copy)}${shotHtml(item.after, MSG.after, true, copy)}
+      <div class="transformation-pair">${shotHtml(item.before, MSG.before, false, copy, shotAlt(item, MSG.before))}${shotHtml(item.after, MSG.after, true, copy, shotAlt(item, MSG.after))}
       </div>${reelCaptionHtml(item)}
     </figure>`;
 }
@@ -357,6 +365,37 @@ function renderFeatures(id, items) {
 function renderLocations() {
   const el = document.getElementById('locationsGrid');
   if (el) el.innerHTML = LOCATIONS.map(loc => locationHtml(loc, currentLang)).join('');
+}
+
+// A level card that a finger touches or a pointer rests on is most likely
+// the next page: its page and cover are fetched right then, so the tap opens
+// it at once. Once per card; nothing on a connection that asks to save data.
+function prefetchLevelOnIntent() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  const done = new Set();
+  const warm = card => {
+    const level = LEVELS.find(l => l.id === card.dataset.level);
+    if (!level || done.has(level.id)) return;
+    done.add(level.id);
+    [card.getAttribute('href'), level.poster].forEach(href => {
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = href;
+      document.head.appendChild(link);
+    });
+  };
+  let hover = 0;
+  const grid = document.getElementById('levelsGrid');
+  if (!grid) return;
+  grid.addEventListener('touchstart', e => {
+    const card = e.target.closest('a.card[data-level]');
+    if (card) warm(card);
+  }, { passive: true });
+  grid.addEventListener('mouseover', e => {
+    const card = e.target.closest('a.card[data-level]');
+    clearTimeout(hover);
+    if (card) hover = setTimeout(() => warm(card), 65);
+  });
 }
 
 // Structured data for search engines, built from data.js (siteJsonLd).
@@ -1156,6 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('contactForm').addEventListener('submit', submitContact);
   applyContact();
   renderSiteJsonLd();
+  prefetchLevelOnIntent();
 
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (err) { /* storage off */ }

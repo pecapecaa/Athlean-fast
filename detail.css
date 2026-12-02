@@ -122,14 +122,16 @@
 
 /* One large play button over the clip's first frame: the whole picture
    starts it, and a slow ring around the button says it is waiting. */
+/* The play button sits in the lower part of the picture, over the legs, so
+   it never covers a face, whatever frame the cover is. */
 .wp-play {
   position: absolute;
   inset: 0;
   z-index: 2;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 0;
+  padding: 0 0 36%;
   border: 0;
   background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.35) 100%);
   cursor: pointer;

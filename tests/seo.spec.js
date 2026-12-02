@@ -160,6 +160,8 @@ async function run() {
     check('no ExercisePlan', !(await jsonLd(page)).some(x => x['@type'] === 'ExercisePlan'));
     check('the not-found block shows',
       await page.evaluate(() => !document.getElementById('levelNotFound').hidden));
+    check('and search engines are told not to list it',
+      await page.evaluate(() => !!document.querySelector('meta[name="robots"][content="noindex"]')));
   }
 
   // ---- 5. The .html form still works and lands on the published address.

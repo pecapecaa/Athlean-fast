@@ -425,6 +425,22 @@ async function run() {
     await page.close();
   }
 
+  // ---- 12. The level page is ready before it is opened.
+  {
+    console.log('\n12. Level page fetched ahead');
+    const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
+    await page.goto(BASE + '/#levels');
+    const ahead = await page.$$eval('link[rel="prefetch"]', els => els.map(e => e.getAttribute('href')));
+    check('its stylesheet and scripts are fetched at idle time', ['detail.css', 'detail.js', 'nivo.js']
+      .every(f => ahead.some(h => h.startsWith(f + '?v='))), ahead.join(' '));
+    await page.hover('#levelsGrid a.card[data-level="srednji"]');
+    await page.waitForTimeout(200);
+    const after = await page.$$eval('link[rel="prefetch"]', els => els.map(e => e.getAttribute('href')));
+    check('resting on a level card fetches that page and its cover', after.some(h => /n=srednji/.test(h))
+      && after.some(h => /nivoi\/srednji\.webp/.test(h)), after.join(' '));
+    await page.close();
+  }
+
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   if (fail) { console.log('failed: ' + failures.join(', ')); process.exit(1); }

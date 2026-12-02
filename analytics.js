@@ -21,6 +21,25 @@ window.clEvent = function (name) {
 window.clTag = function (key, value) {
   try { if (window.clarity) window.clarity('set', key, String(value).slice(0, 255)); } catch (e) {}
 };
+// Greška u kodu kod posetioca (na njegovom telefonu, u njegovom pregledaču)
+// beleži se kao događaj, sa porukom i mestom: tako se vidi pre nego što je
+// iko prijavi. Najviše pet po poseti.
+(function () {
+  var sent = 0;
+  function report(message, where) {
+    if (sent >= 5) return;
+    sent += 1;
+    window.clTag('greska', String(message || 'nepoznato').slice(0, 200) + (where ? ' @ ' + where : ''));
+    window.clEvent('js_greska');
+  }
+  window.addEventListener('error', function (e) {
+    if (e.message) report(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    report(e.reason && e.reason.message ? e.reason.message : e.reason, 'promise');
+  });
+})();
+
 // Snimci se brišu kad dan pređe 100.000 sesija; sesija sa prijavom (ili
 // pokušajem prijave) vredi previše da bi se izgubila.
 window.clKeep = function (reason) {

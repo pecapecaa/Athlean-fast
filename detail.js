@@ -23,6 +23,11 @@ function wireNav() {
 function showNotFound(id, title) {
   document.getElementById(id).hidden = false;
   document.title = title + ' | ' + BRAND;
+  // Not a real page: search engines should not list it.
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex';
+  document.head.appendChild(robots);
   const rail = document.getElementById('wpRail');
   if (rail) rail.hidden = true;
 }
