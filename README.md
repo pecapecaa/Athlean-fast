@@ -148,13 +148,14 @@ Kad se poveže pravi domen:
   mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
 - **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub svako
-  jutro proveri da je sajt dostupan i pošalje probnu prijavu kroz FormSubmit
-  na mejl održavaoca. Ako nešto ne radi, provera padne i GitHub pošalje
-  mejl o tome. Probni mejl stiže svako jutro; ako jednom izostane, FormSubmit
-  prima poruke ali ih ne isporučuje. Prvi put: na GitHub-u, Actions →
-  Provera forme → Run workflow, pa u mejlu od FormSubmit-a kliknuti Activate.
-  GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu:
-  tada je dovoljno ponovo kliknuti Enable.
+  jutro proveri da je sajt dostupan i pošalje probnu poruku kroz FormSubmit
+  na Markovu adresu za prijave (naslov kaže da nije prijava). Ako nešto ne
+  radi, provera padne i GitHub pošalje mejl održavaocu: održavaocu stiže
+  samo kad postoji problem. Ako Marku probna poruka jednog jutra ne stigne,
+  FormSubmit prima poruke ali ih ne isporučuje, i Marko javlja održavaocu.
+  Ručno: Actions → Provera forme → Run workflow. GitHub gasi zakazane
+  provere posle 60 dana bez izmena u repozitorijumu: tada je dovoljno
+  ponovo kliknuti Enable.
 - Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
 - Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa
   porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još
