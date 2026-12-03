@@ -113,7 +113,7 @@ async function run() {
   // ---- 3b. Locked down, and nothing leaves the site but what has to.
   {
     console.log('\n3b. Security and the app manifest');
-    for (const url of ['/', '/' + levelHref(LEVELS[0].id), '/nema-ovoga']) {
+    for (const url of ['/', '/' + levelHref(LEVELS[0].id), '/nema-ovoga', '/privatnost']) {
       const p = await browser.newPage();
       const outside = [];
       await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective)); });
@@ -143,6 +143,16 @@ async function run() {
       check(`${pageFile}: contact links in the HTML match data.js`, links.length >= 3 && wrong.length === 0,
         wrong.map(w => w[0]).join(' '));
     }
+    for (const pageFile of ['index.html', 'nivo.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', pageFile), 'utf8');
+      check(`${pageFile}: links to the privacy policy`, /href="privatnost"/.test(html));
+    }
+    const priv = await browser.newPage();
+    const privRes = await priv.goto(BASE + '/privatnost');
+    const privText = await priv.textContent('main');
+    check('the privacy policy is there and names who handles the data and how to reach them',
+      privRes.status() === 200 && /Rukovalac podacima/.test(privText) && /markosima14@gmail\.com/.test(privText));
+    await priv.close();
     const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site.webmanifest'), 'utf8'));
     const icons = manifest.icons.filter(i => fs.existsSync(path.join(__dirname, '..', i.src)));
     check('the app manifest names the site and its icons exist', manifest.name === 'AthLean Fast'
@@ -162,6 +172,23 @@ async function run() {
       await page.evaluate(() => !document.getElementById('levelNotFound').hidden));
     check('and search engines are told not to list it',
       await page.evaluate(() => !!document.querySelector('meta[name="robots"][content="noindex"]')));
+  }
+
+  // ---- 4b. A deep wrong address (/nivo/pocetni) still gets a working page,
+  //          whose way home really leads home.
+  {
+    console.log('\n4b. Not found, deep');
+    const sitePath = new URL(SITE_ORIGIN).pathname;
+    const html404 = fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8');
+    const base = (html404.match(/<base href="([^"]+)">/) || [])[1];
+    check('404.html resolves from the site root (same path as SITE_ORIGIN)', base === sitePath, `base ${base}, site ${sitePath}`);
+    const p = await browser.newPage();
+    const res = await p.goto(BASE + sitePath + 'nivo/pocetni', { waitUntil: 'load' });
+    await p.waitForTimeout(300);
+    const st = await p.evaluate(() => ({ logo: (document.querySelector('img.mark') || {}).naturalWidth || 0, home: document.querySelector('a[href="./"]').href }));
+    check('it answers 404 and shows the logo', res.status() === 404 && st.logo > 0, JSON.stringify(st));
+    check('"Nazad na početnu" leads to the home page', new URL(st.home).pathname === sitePath, st.home);
+    await p.close();
   }
 
   // ---- 5. The .html form still works and lands on the published address.

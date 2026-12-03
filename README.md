@@ -108,7 +108,8 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 Kad se poveže pravi domen:
 1. Promeniti `SITE_ORIGIN` u `data.js`.
 2. Promeniti canonical i og adrese i JSON-LD u `index.html`, kao i `og:image`
-   u `nivo.html`, i `Canonical` u `.well-known/security.txt`.
+   u `nivo.html`, `Canonical` u `.well-known/security.txt`, `<base href>` u
+   `404.html` (na `/`) i `SITE` u `.github/workflows/provera-forme.yml`.
 3. Pokrenuti `node tools-sitemap.js`.
 4. Prijaviti sajt u Google Search Console i Bing Webmaster Tools i predati
    `sitemap.xml`.
@@ -161,6 +162,16 @@ Kad se poveže pravi domen:
   porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još
   jednom, a dok ne stignu stoji okvir sa krilima.
 - Greške kod posetilaca idu u analitiku (`js_greska`) kad se uključi Clarity.
+
+## Privatnost
+
+- `privatnost.html`: politika privatnosti (ko obrađuje podatke, koji
+  podatci, zašto, ko ih još vidi, koliko dugo, prava). Link je u futeru i
+  ispod oba formulara. Tekst je nacrt: rok čuvanja (godinu dana posle
+  poslednjeg kontakta) i ostalo treba da potvrdi Marko. Ako se uključi
+  Clarity, stranicu dopuniti (kolačići, snimanje sesija).
+- Uz polje za povrede i zdravlje stoji rečenica o saglasnosti (`hint` u
+  `JOIN_QUESTIONS`, `data.js`).
 
 ## Pretraga i deljenje
 

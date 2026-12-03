@@ -31,6 +31,7 @@ const TYPES = {
   '.webm': 'video/webm',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 // Never serve anything outside the site directory, whatever the request says.
@@ -40,9 +41,22 @@ function resolveSafe(urlPath) {
   return full.startsWith(ROOT) ? full : null;
 }
 
+// On GitHub Pages the site lives under a path (/Athlean-fast/). It is served
+// there too, so a page that names that path (the <base> of 404.html) behaves
+// here as it does in production.
+const SITE_PATH = (() => {
+  try {
+    const m = fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8').match(/SITE_ORIGIN = '([^']+)'/);
+    return m ? new URL(m[1]).pathname : '/';
+  } catch (err) {
+    return '/';
+  }
+})();
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   let pathname = url.pathname;
+  if (SITE_PATH !== '/' && pathname.startsWith(SITE_PATH)) pathname = '/' + pathname.slice(SITE_PATH.length);
 
   // Pages redirects the .html form to the extensionless one, permanently.
   if (pathname.endsWith('.html') && !pathname.endsWith('/index.html')) {

@@ -1588,6 +1588,20 @@ button {
 
 .send-fallback-links .btn { flex: 1 1 140px; min-height: 46px; padding: 10px 16px; }
 
+.field-hint { display: block; margin-top: 6px; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Links to the privacy policy: in the footer and under each form. */
+.footer-legal { margin-top: 10px; font-size: 0.8rem; }
+.form-privacy-link { margin-top: 6px; font-size: 0.8rem; text-align: center; }
+.privacy-link {
+  display: inline-block;
+  padding: 10px 4px;
+  margin: -10px -4px;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+.privacy-link:hover { color: var(--white); }
+
 /* The bots' trap in each form: off screen, never seen or reached by tab. */
 .hp-field {
   position: absolute;

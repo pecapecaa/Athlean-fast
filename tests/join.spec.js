@@ -138,6 +138,8 @@ async function run() {
       s['Koji nivo ti odgovara?'] === 'Srednji nivo' &&
       s['Koliko vremena imaš za trening?'] === '45 minuta' &&
       s['Imaš li kettlebell?'] === 'Da, dva', JSON.stringify(s));
+    check('the health notes carry the consent line',
+      await page.$eval('#q_napomena', el => /pristaješ/.test(el.parentElement.textContent)));
     check('the free-text note is included',
       s['Povrede, zdravstvena ograničenja ili napomene'] === 'Bol u desnom koljenu');
     check('the reply goes to the person who signed up', s._replyto === 'test@example.com');

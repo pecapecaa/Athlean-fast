@@ -396,7 +396,12 @@ const JOIN_QUESTIONS = [
     type: 'text',
     required: false,
     label: { sr: 'Povrede, zdravstvena ograničenja ili napomene', en: 'Injuries, health limitations or notes' },
-    placeholder: { sr: 'Npr. bol u leđima, insulinska rezistencija, anemija…', en: 'E.g. back pain, insulin resistance, anaemia…' }
+    placeholder: { sr: 'Npr. bol u leđima, insulinska rezistencija, anemija…', en: 'E.g. back pain, insulin resistance, anaemia…' },
+    // Podaci o zdravlju: upisivanjem posetilac daje saglasnost (vidi privatnost.html).
+    hint: {
+      sr: 'Ako upišeš, pristaješ da trener ove podatke koristi samo za tvoj plan.',
+      en: 'If you fill this in, you agree that the coach uses it only for your plan.'
+    }
   }
 ];
 

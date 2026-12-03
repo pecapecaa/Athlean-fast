@@ -616,7 +616,8 @@ function renderQuestions() {
       <label class="field join-question" data-question="${q.id}">
         <span>${esc(t(q.label))}${optional}</span>
         <textarea id="q_${q.id}" rows="3" maxlength="1500" data-clarity-mask="true"
-          placeholder="${q.placeholder ? esc(t(q.placeholder)) : ''}"></textarea>
+          placeholder="${q.placeholder ? esc(t(q.placeholder)) : ''}"></textarea>${q.hint ? `
+        <small class="field-hint">${esc(t(q.hint))}</small>` : ''}
       </label>`;
   }).join('');
   Object.keys(kept).forEach(id => setAnswer(id, kept[id]));

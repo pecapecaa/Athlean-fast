@@ -13,7 +13,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = __dirname;
-const PAGES = ['index.html', 'nivo.html', '404.html'];
+const PAGES = ['index.html', 'nivo.html', '404.html', 'privatnost.html'];
 const ASSET = /(href|src)="([\w.-]+\.(?:css|js))\?v=([\w]+)"/g;
 
 // A page's assets sit next to it.
