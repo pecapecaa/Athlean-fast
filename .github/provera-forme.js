@@ -51,27 +51,56 @@ async function check(page, { site, email }) {
   await page.fill('#cSubject', SUBJECT);
   await page.fill('#cMessage', MESSAGE);
 
-  const answer = page.waitForResponse(r => r.url().includes('formsubmit.co/') && r.request().method() === 'POST',
-    { timeout: WAIT_FOR_ANSWER });
-  await page.click('#contactForm button[type="submit"]');
-  let res;
-  try {
-    res = await answer;
-  } catch (err) {
-    return { ok: false, why: `FormSubmit nije odgovorio za ${WAIT_FOR_ANSWER / 1000} s (ne radi ili je spor).` };
-  }
-  const body = await res.text().catch(() => '');
-  const result = verdict(res.status(), res.headers()['content-type'], body);
-  if (!result.ok) return result;
+  // Everything between the page and FormSubmit, for the log when it fails.
+  const trail = [];
+  let posted = null;
+  page.on('response', r => {
+    if (!r.url().includes('formsubmit.co/')) return;
+    const cf = r.headers()['cf-mitigated'];
+    trail.push(`${r.request().method()} ${r.status()}${cf ? ` (cf-mitigated: ${cf})` : ''}`);
+    if (r.request().method() === 'POST' && !posted) posted = r;
+  });
+  page.on('requestfailed', req => {
+    if (req.url().includes('formsubmit.co/')) trail.push(`${req.method()} nije prošao: ${(req.failure() || {}).errorText || '?'}`);
+  });
 
-  // FormSubmit took it; the visitor must also see the thank-you, not an error.
-  const shown = await page.waitForFunction(() => {
-    const toast = document.getElementById('toast');
-    // showToast marks success with a check mark; an error message has none
-    return toast && toast.classList.contains('active') && toast.querySelector('.toast-check') ? toast.textContent : false;
-  }, null, { timeout: 5000 }).then(h => h.jsonValue()).catch(() => '');
-  if (!shown) return { ok: false, why: 'FormSubmit je primio poruku, ali sajt posetiocu nije pokazao potvrdu.' };
-  return result;
+  await page.click('#contactForm button[type="submit"]');
+  // The site always ends with a message to the visitor: thank-you or error.
+  // showToast marks the thank-you with a check mark; an error has none.
+  const toast = await page.waitForFunction(() => {
+    const el = document.getElementById('toast');
+    return el && el.classList.contains('active') ? { text: el.textContent, thanks: !!el.querySelector('.toast-check') } : false;
+  }, null, { timeout: WAIT_FOR_ANSWER }).then(h => h.jsonValue()).catch(() => null);
+  await page.waitForTimeout(300);              // let the last network events land
+
+  if (posted) {
+    const body = await posted.text().catch(() => '');
+    const result = verdict(posted.status(), posted.headers()['content-type'], body);
+    if (!result.ok) return withTrail(result, trail);
+    if (!toast || !toast.thanks) return withTrail({ ok: false, why: 'FormSubmit je primio poruku, ali sajt posetiocu nije pokazao potvrdu.' }, trail);
+    return result;
+  }
+  if (!toast) return withTrail({ ok: false, why: `Ni FormSubmit ni sajt nisu odgovorili za ${WAIT_FOR_ANSWER / 1000} s.` }, trail);
+  // FormSubmit never answered the message: is its protection stopping this
+  // machine outright? One plain visit to its home page tells.
+  if (await challenged(page.context())) return withTrail(verdict(403, 'text/html', 'cloudflare'), trail);
+  return withTrail({ ok: false, why: `Poruka nije stigla do FormSubmit-a. Posetilac je video: "${toast.text.trim()}".` }, trail);
+}
+
+async function challenged(context) {
+  const probe = await context.newPage();
+  try {
+    const res = await probe.goto('https://formsubmit.co/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    return (res && res.status() === 403) || /just a moment|attention required/i.test(await probe.title());
+  } catch (err) {
+    return false;
+  } finally {
+    await probe.close();
+  }
+}
+
+function withTrail(result, trail) {
+  return trail.length ? { ...result, why: `${result.why}\nMreža: ${trail.join('; ')}` } : result;
 }
 
 module.exports = { check, verdict };
@@ -87,7 +116,9 @@ if (require.main === module) {
     const browser = await chromium.launch();
     let result;
     try {
-      const page = await browser.newPage({ locale: 'sr-RS' });
+      // A context of its own: the check opens a second page when FormSubmit is silent
+      const context = await browser.newContext({ locale: 'sr-RS' });
+      const page = await context.newPage();
       result = await check(page, { site, email });
     } catch (err) {
       result = { ok: false, why: 'Provera se srušila: ' + err.message };

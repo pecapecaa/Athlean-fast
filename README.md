@@ -149,7 +149,8 @@ Kad se poveže pravi domen:
   mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
 - **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub svako
-  jutro proveri da je sajt dostupan i, u pravom pregledaču kao posetilac,
+  jutro (tri GitHub termina + okidač spolja, `repository_dispatch`
+  "provera-forme") proveri da je sajt dostupan i, u pravom pregledaču kao posetilac,
   pošalje probnu poruku kroz kontakt formu na Markovu adresu za prijave
   (naslov kaže da nije prijava; `.github/provera-forme.js`, test
   `tests/provera.spec.js`). Običan zahtev sa servera (curl) FormSubmit-ova

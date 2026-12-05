@@ -18,15 +18,19 @@
 name: Provera forme
 
 # GitHub zna da preskoči zakazano pokretanje kad je preopterećen (5. dec.
-# nije pokrenuo ni jedno). Zato tri termina: prvi koji stvarno krene radi
-# proveru, ostali vide da je danas već urađena i ne šalju ništa. Marku
-# tako stiže jedna poruka, a održavaocu najviše jedan mejl o padu.
+# nije pokrenuo ni jedno). Zato tri termina, i nezavisno od GitHub-a još
+# jedan okidač spolja svako jutro (repository_dispatch "provera-forme",
+# zakazan zadatak održavaoca). Prvi koji stvarno krene radi proveru, ostali
+# vide da je danas već urađena i ne šalju ništa. Marku tako stiže jedna
+# poruka, a održavaocu najviše jedan mejl o padu.
 on:
   schedule:
     - cron: '17 5 * * *'   # svako jutro (05:17 UTC, oko 6-7h kod nas)
     - cron: '53 5 * * *'   # rezerva
     - cron: '37 6 * * *'   # rezerva
-  workflow_dispatch:
+  repository_dispatch:
+    types: [provera-forme]  # jutarnji okidač spolja; sa "odmah": true uvek radi
+  workflow_dispatch:        # ručno: uvek radi proveru
 
 permissions:
   contents: read
@@ -48,13 +52,13 @@ jobs:
     steps:
       - name: Da li je danas već provereno
         id: danas
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.client_payload.odmah != true)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Ranije zakazano pokretanje danas koje je završilo (prošlo ili palo).
+          # Ranije pokretanje danas (bilo kojim okidačem) koje je završilo.
           ranije=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/provera-forme.yml/runs" \
-            -f event=schedule -f created=">=$(date -u +%F)" -f per_page=20 \
+            -f created=">=$(date -u +%F)" -f per_page=30 \
             --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status == \"completed\" and (.conclusion == \"success\" or .conclusion == \"failure\"))] | length")
           if [ "${ranije:-0}" -gt 0 ]; then
             echo "Danas je već provereno, ovaj termin preskače."

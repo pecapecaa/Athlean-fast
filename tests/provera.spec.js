@@ -22,18 +22,31 @@ const CASES = [
   { name: 'address not activated yet: says Marko must click Activate', status: 200, type: 'application/json',
     body: '{"success":"false","message":"This form needs Activation. We\'ve sent you an email containing an \'Activate Form\' button."}', ok: false, why: /Activate Form/ },
   { name: 'Cloudflare blocks the robot: says it is not a fault for visitors', status: 403, type: 'text/html', body: CHALLENGE, ok: false, why: /Cloudflare.*telefona/s },
-  { name: 'FormSubmit down: says so', status: 500, type: 'text/html', body: 'Internal error', ok: false, why: /nije odgovorio kako treba/ }
+  { name: 'FormSubmit down: says so', status: 500, type: 'text/html', body: 'Internal error', ok: false, why: /nije odgovorio kako treba/ },
+  // The message never gets an answer (blocked before it is sent): the check
+  // looks at FormSubmit's home page to tell protection from anything else.
+  { name: 'stopped before sending, protection on the home page: names the protection', abort: true,
+    home: { status: 403, body: CHALLENGE }, ok: false, why: /Cloudflare.*\nMreža: POST nije prošao/s },
+  { name: 'stopped before sending, home page fine: says what the visitor saw', abort: true,
+    home: { status: 200, body: '<title>FormSubmit</title>' }, ok: false, why: /nije stigla do FormSubmit-a.*video: "[^"]+"/s }
 ];
 
 (async () => {
   console.log('\nDaily form check');
   const browser = await chromium.launch();
   for (const c of CASES) {
-    const page = await browser.newPage();
+    const context = await browser.newContext();
+    const page = await context.newPage();
     const sent = [];
     let backup = 0;
-    await page.route('**/formsubmit.co/**', route => {
+    // On the context, so the check's look at FormSubmit's home page is stubbed too
+    await page.context().route('**/formsubmit.co/**', route => {
+      if (route.request().method() === 'GET') {
+        const home = c.home || { status: 200, body: '<title>FormSubmit</title>' };
+        return route.fulfill({ status: home.status, contentType: 'text/html', body: home.body });
+      }
       sent.push(JSON.parse(route.request().postData() || '{}'));
+      if (c.abort) return route.abort('failed');
       return route.fulfill({ status: c.status, contentType: c.type, body: c.body });
     });
     // As once the backup key is set: the check must still never reach it
@@ -56,7 +69,7 @@ const CASES = [
         sent.length === 1 && /nije prijava/.test(m._subject) && m._replyto === 'provera@example.com' && !m._honey, JSON.stringify(m));
     }
     expect(`  ...and the backup service is never called (${c.name.split(':')[0]})`, backup === 0, `${backup} calls`);
-    await page.close();
+    await context.close();
   }
   await browser.close();
   console.log(failures ? `\n${failures} failed` : '\nAll passed');
