@@ -149,8 +149,13 @@ Kad se poveže pravi domen:
   mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
 - **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub svako
-  jutro proveri da je sajt dostupan i pošalje probnu poruku kroz FormSubmit
-  na Markovu adresu za prijave (naslov kaže da nije prijava). Ako nešto ne
+  jutro proveri da je sajt dostupan i, u pravom pregledaču kao posetilac,
+  pošalje probnu poruku kroz kontakt formu na Markovu adresu za prijave
+  (naslov kaže da nije prijava; `.github/provera-forme.js`, test
+  `tests/provera.spec.js`). Običan zahtev sa servera (curl) FormSubmit-ova
+  zaštita (Cloudflare) odbija, zato pregledač. U logu pada piše razlog:
+  adresa nije aktivirana, FormSubmit ne radi, ili zaštita nije pustila
+  GitHub (tada probati sa telefona: posetiocima to ne smeta). Ako nešto ne
   radi, provera padne i GitHub pošalje mejl održavaocu: održavaocu stiže
   samo kad postoji problem. Ako Marku probna poruka jednog jutra ne stigne,
   FormSubmit prima poruke ali ih ne isporučuje, i Marko javlja održavaocu.

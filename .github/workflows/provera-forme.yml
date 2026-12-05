@@ -8,8 +8,12 @@
 # sa jasnim naslovom da nije prijava. Ako jednom izostane, FormSubmit prima
 # poruke ali ih ne isporučuje: Marko javlja održavaocu.
 #
-# Ručno pokretanje: Actions -> Provera forme -> Run workflow. Dok Marko ne
-# klikne Activate u mejlu od FormSubmit-a, provera pada. Sa pravim domenom
+# Probna poruka se šalje kroz kontakt formu sajta u pravom pregledaču
+# (.github/provera-forme.js), isti put kao poruka posetioca. Kad padne, u
+# logu piše tačan razlog: adresa nije aktivirana (Marko klikne Activate),
+# FormSubmit ne radi, ili FormSubmit-ova zaštita nije pustila GitHub.
+#
+# Ručno pokretanje: Actions -> Provera forme -> Run workflow. Sa pravim domenom
 # promeniti SITE ispod.
 name: Provera forme
 
@@ -28,7 +32,7 @@ env:
 jobs:
   provera:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Sajt je dostupan i ima formular za prijavu
         run: |
@@ -36,12 +40,14 @@ jobs:
           echo "$html" | grep -q 'id="joinForm"' || { echo "Na početnoj nema formulara za prijavu"; exit 1; }
           echo "Sajt radi."
 
-      - name: FormSubmit prima poruke na adresu za prijave
+      # Kroz pregledač, isti put kao poruka posetioca (curl je FormSubmit
+      # odbijao). Ako FormSubmit-ova zaštita ne pusti GitHub, log to kaže.
+      - uses: actions/checkout@v4
+
+      - name: Pregledač za proveru
         run: |
-          res=$(curl -sS --retry 3 --retry-delay 20 --max-time 30 -X POST "https://formsubmit.co/ajax/$FORM_EMAIL" \
-            -H "Content-Type: application/json" -H "Accept: application/json" \
-            -H "Origin: ${SITE%/Athlean-fast/}" -H "Referer: $SITE" \
-            -d '{"_subject":"AthLean Fast | dnevna provera forme (automatski, nije prijava)","_template":"table","Poruka":"Ovo je automatska provera da forma na sajtu radi i da prijave stižu na ovu adresu. Ne treba ništa da radiš. Ako ovaj mejl jednog jutra ne stigne, javi Petru."}')
-          echo "$res"
-          echo "$res" | grep -Eq '"success": ?"?true' || { echo "FormSubmit nije primio probnu poruku"; exit 1; }
-          echo "FormSubmit radi."
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Kontakt forma šalje, FormSubmit prima, posetilac vidi potvrdu
+        run: node .github/provera-forme.js

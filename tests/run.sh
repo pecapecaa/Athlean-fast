@@ -30,3 +30,4 @@ BASE="http://localhost:$PORT" node tests/join.spec.js
 BASE="http://localhost:$PORT" node tests/analytics.spec.js
 BASE="http://localhost:$PORT" node tests/seo.spec.js
 BASE="http://localhost:$PORT" node tests/navigation.spec.js
+BASE="http://localhost:$PORT" node tests/provera.spec.js
