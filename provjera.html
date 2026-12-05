@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://formsubmit.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <!-- Stranica za jutarnju proveru forme (provjera.js): nije za pretragu. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Jutarnja provjera | AthLean Fast</title>
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="favicon-180.png">
+  <link rel="stylesheet" href="styles.css?v=76ec4eff">
+  <style>
+    .check { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 20px; text-align: center; }
+    .check img { height: 36px; width: auto; margin-bottom: 12px; }
+    .check h1 { font-family: var(--font-display); font-size: clamp(1.8rem, 8vw, 2.6rem); text-transform: uppercase; line-height: 1.1; }
+    .check p { max-width: 420px; color: var(--text); line-height: 1.6; font-size: 1.05rem; }
+    .check[data-state="ok"] h1 { color: #4ade80; }
+    .check[data-state="error"] h1 { color: #f87171; }
+    .check[data-state="sending"] h1, .check[data-state="waiting"] h1 { color: var(--gold-light); }
+    .check button { padding: 14px 28px; border: 0; border-radius: 999px; font: inherit; font-weight: 700; background: var(--gold-light); color: #0a0a0b; cursor: pointer; }
+    .check button[hidden] { display: none; }
+  </style>
+  <script src="provjera.js?v=a7dd80a6" defer></script>
+</head>
+<body>
+  <main class="check" id="check" data-state="idle" aria-live="polite">
+    <picture><source type="image/webp" srcset="images/logo-600.webp 600w, images/logo.webp 1000w" sizes="150px"><img src="images/logo.png" alt="AthLean Fast" width="1000" height="239"></picture>
+    <h1 id="checkTitle">Jutarnja provjera forme</h1>
+    <p id="checkDetail">Učitava se…</p>
+    <button type="button" id="checkAgain" hidden>Pokušaj ponovo</button>
+    <noscript><p>Za provjeru treba uključen JavaScript.</p></noscript>
+  </main>
+</body>
+</html>

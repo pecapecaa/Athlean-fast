@@ -165,7 +165,17 @@ Kad se poveže pravi domen:
   ```
 
   Test skripte: `tests/provera.spec.js`. Ili jednostavno: poruka sa sajta
-  sa telefona. Kad FormSubmit zakaže kod pravog posetioca, prijava ide
+  sa telefona.
+- **Jutarnja provera sa Markovog telefona** (`provjera.html`,
+  `provjera.js`): iPhone automatizacija (Shortcuts → Automation → Time of
+  Day, Daily, Run Immediately, akcija Open URLs) svako jutro otvori
+  `https://pecapecaa.github.io/Athlean-fast/provjera#jutro`. Stranica iz
+  Safarija, kao posetilac, pošalje probnu poruku "Jutarnja provjera forme
+  (automatski, nije prijava)" na adresu za prijave. Bez `#jutro` ne šalje
+  ništa; isti dan šalje samo jednom (dugme "Pošalji ipak" za ručno); bez
+  interneta čeka vezu pa šalje; kad ne uspe, kaže razlog i nudi ponovni
+  pokušaj. Van pretrage (robots.txt, noindex). Ako Marku jednog jutra mejl
+  ne stigne ili vidi "Nije poslato", javlja održavaocu. Kad FormSubmit zakaže kod pravog posetioca, prijava ide
   preko rezerve (Web3Forms, kad se upiše ključ) održavaocu.
 - Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
 - Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa

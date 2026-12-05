@@ -71,6 +71,102 @@ const CASES = [
     expect(`  ...and the backup service is never called (${c.name.split(':')[0]})`, backup === 0, `${backup} calls`);
     await context.close();
   }
+
+  // ---- The morning page Marko's iPhone opens (provjera#jutro).
+  console.log('\nMorning check page');
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  const siteEmail = fs.readFileSync(path.join(root, 'script.js'), 'utf8').match(/RECIPIENT_EMAIL = '([^']+)'/)[1];
+  const pageEndpoint = fs.readFileSync(path.join(root, 'provjera.js'), 'utf8').match(/CHECK_ENDPOINT = '([^']+)'/)[1];
+  expect('it sends to the same address as the site\'s forms', pageEndpoint === 'https://formsubmit.co/ajax/' + siteEmail, pageEndpoint);
+  expect('search engines stay out (robots.txt and noindex)',
+    /Disallow: \S*\/provjera\b/.test(fs.readFileSync(path.join(root, 'robots.txt'), 'utf8'))
+    && /<meta name="robots" content="noindex/.test(fs.readFileSync(path.join(root, 'provjera.html'), 'utf8')));
+
+  async function morningPage(answers, { offline = false } = {}) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const sent = [];
+    const errors = [];
+    let i = 0;
+    await context.route('**/formsubmit.co/**', route => {
+      sent.push(JSON.parse(route.request().postData() || '{}'));
+      const a = answers[Math.min(i++, answers.length - 1)];
+      return route.fulfill({ status: a.status || 200, contentType: 'application/json', body: a.body });
+    });
+    if (offline) {
+      await context.addInitScript(() => {
+        let on = false;
+        Object.defineProperty(Navigator.prototype, 'onLine', { get: () => on });
+        window.goOnline = () => { on = true; window.dispatchEvent(new Event('online')); };
+      });
+    }
+    const page = await context.newPage();
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', e => errors.push(e.message));
+    const state = () => page.evaluate(() => ({
+      state: document.getElementById('check').dataset.state,
+      title: document.getElementById('checkTitle').textContent,
+      detail: document.getElementById('checkDetail').textContent,
+      button: document.getElementById('checkAgain').hidden ? '' : document.getElementById('checkAgain').textContent
+    }));
+    const settle = async () => { await page.waitForFunction(() => !['sending', 'idle'].includes(document.getElementById('check').dataset.state) || !location.hash, null, { timeout: 20000 }); await page.waitForTimeout(100); return state(); };
+    return { context, page, sent, errors, state, settle };
+  }
+  const OK = { body: '{"success":"true"}' };
+
+  {
+    const m = await morningPage([OK]);
+    await m.page.goto(BASE + '/provjera');
+    await m.page.waitForTimeout(500);
+    const st = await m.state();
+    expect('opened without #jutro, it sends nothing and says so', m.sent.length === 0 && /ne šalje ništa/.test(st.detail), JSON.stringify(st));
+    await m.context.close();
+  }
+  {
+    const m = await morningPage([OK]);
+    await m.page.goto(BASE + '/provjera#jutro');
+    let st = await m.settle();
+    const msg = m.sent[0] || {};
+    expect('with #jutro it sends one test message and shows "Poslato"',
+      m.sent.length === 1 && st.state === 'ok' && /Poslato/.test(st.title) && /nije prijava/.test(msg._subject) && msg._captcha === 'false', JSON.stringify({ st, msg }));
+    await m.page.reload();
+    st = await m.settle();
+    expect('opened again the same day: nothing more is sent', m.sent.length === 1 && /već poslato/.test(st.title) && st.button === 'Pošalji ipak', JSON.stringify(st));
+    await m.page.click('#checkAgain');
+    st = await m.settle();
+    expect('"Pošalji ipak" sends once more', m.sent.length === 2 && st.state === 'ok', JSON.stringify(st));
+    expect('no errors in the console', m.errors.length === 0, m.errors.join(' | '));
+    await m.context.close();
+  }
+  {
+    const m = await morningPage([{ status: 500, body: '{}' }, OK]);
+    await m.page.goto(BASE + '/provjera#jutro');
+    let st = await m.settle();
+    expect('FormSubmit fails: "Nije poslato", tell Petar, a retry button', st.state === 'error' && /javi Petru/.test(st.detail) && st.button === 'Pokušaj ponovo', JSON.stringify(st));
+    await m.page.click('#checkAgain');
+    st = await m.settle();
+    expect('the retry goes through', m.sent.length === 2 && st.state === 'ok', JSON.stringify(st));
+    await m.context.close();
+  }
+  {
+    const m = await morningPage([{ body: '{"success":"false","message":"This form needs Activation."}' }]);
+    await m.page.goto(BASE + '/provjera#jutro');
+    const st = await m.settle();
+    expect('address not activated: says to click "Activate Form"', st.state === 'error' && /Activate Form/.test(st.detail), JSON.stringify(st));
+    await m.context.close();
+  }
+  {
+    const m = await morningPage([OK], { offline: true });
+    await m.page.goto(BASE + '/provjera#jutro');
+    let st = await m.settle();
+    expect('no signal: it waits and sends nothing yet', st.state === 'waiting' && m.sent.length === 0, JSON.stringify(st));
+    await m.page.evaluate(() => window.goOnline());
+    st = await m.settle();
+    expect('once online, it sends by itself', st.state === 'ok' && m.sent.length === 1, JSON.stringify(st));
+    await m.context.close();
+  }
+
   await browser.close();
   console.log(failures ? `\n${failures} failed` : '\nAll passed');
   process.exit(failures ? 1 : 0);

@@ -63,5 +63,6 @@ const xml =
 
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), xml);
 fs.writeFileSync(path.join(__dirname, 'robots.txt'),
-  'User-agent: *\nAllow: /\n\nSitemap: ' + SITE_ORIGIN + 'sitemap.xml\n');
+  // provjera: stranica za jutarnju proveru forme (provjera.js), ne za pretragu
+  'User-agent: *\nAllow: /\nDisallow: ' + new URL(SITE_ORIGIN).pathname + 'provjera\n\nSitemap: ' + SITE_ORIGIN + 'sitemap.xml\n');
 console.log(`sitemap.xml: ${urls.length} URLs (1 + ${LEVELS.length} nivoa), robots.txt`);
