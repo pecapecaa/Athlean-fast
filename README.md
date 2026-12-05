@@ -148,24 +148,25 @@ Kad se poveže pravi domen:
   (`script.js`): na web3forms.com se upiše mejl održavaoca, ključ stiže
   mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
-- **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub svako
-  jutro (tri GitHub termina + okidač spolja, `repository_dispatch`
-  "provera-forme") proveri da je sajt dostupan i, u pravom pregledaču kao posetilac,
-  pošalje probnu poruku kroz kontakt formu na Markovu adresu za prijave
-  (naslov kaže da nije prijava; `.github/provera-forme.js`, test
-  `tests/provera.spec.js`). Običan zahtev sa servera (curl) FormSubmit-ova
-  zaštita (Cloudflare) odbija, zato pregledač. U logu pada piše razlog:
-  adresa nije aktivirana, FormSubmit ne radi, ili zaštita nije pustila
-  GitHub (tada probati sa telefona: posetiocima to ne smeta). Ako nešto ne
+- **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub ujutru
+  i uveče proveri da je sajt dostupan i da ima obe forme. Ako nešto ne
   radi, provera padne i GitHub pošalje mejl održavaocu: održavaocu stiže
-  samo kad postoji problem. Ako Marku probna poruka jednog jutra ne stigne,
-  FormSubmit prima poruke ali ih ne isporučuje, i Marko javlja održavaocu.
-  GitHub ponekad preskoči zakazano pokretanje, zato postoje tri jutarnja
-  termina: prvi koji krene radi proveru, ostali je preskaču (jedna poruka
-  Marku, najviše jedan mejl o padu).
-  Ručno: Actions → Provera forme → Run workflow. GitHub gasi zakazane
-  provere posle 60 dana bez izmena u repozitorijumu: tada je dovoljno
-  ponovo kliknuti Enable.
+  samo kad postoji problem. Ručno: Actions → Provera forme → Run workflow.
+  GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu:
+  tada je dovoljno ponovo kliknuti Enable.
+- **FormSubmit se ne može proveravati sa GitHub-a**: njegova zaštita od
+  botova (Cloudflare) ne pušta GitHub servere, ni curl ni pravi pregledač
+  (provereno 5. 12. 2026). Posetiocima to ne smeta. Provera sa kućnog
+  računara (Node + Playwright), šalje Marku probnu poruku sa naslovom da
+  nije prijava, a u slučaju greške kaže tačan razlog:
+
+  ```
+  SITE=https://pecapecaa.github.io/Athlean-fast/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
+  ```
+
+  Test skripte: `tests/provera.spec.js`. Ili jednostavno: poruka sa sajta
+  sa telefona. Kad FormSubmit zakaže kod pravog posetioca, prijava ide
+  preko rezerve (Web3Forms, kad se upiše ključ) održavaocu.
 - Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
 - Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa
   porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još

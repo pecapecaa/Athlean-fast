@@ -2,11 +2,11 @@
 // popuni kontakt formu i pošalji je kroz kod sajta (isti put kao prijava).
 // Probna poruka ide na adresu za prijave (Marko) sa naslovom da nije prijava.
 //
-// Pokreće je .github/workflows/provera-forme.yml. Izlaz 0 = FormSubmit je
-// primio poruku; sve ostalo pada sa porukom šta tačno ne valja, a GitHub
-// tada šalje mejl vlasniku repozitorijuma.
+// Pokreće se ručno sa kućnog računara: sa GitHub servera FormSubmit-ova
+// zaštita od botova je ne pušta (vidi .github/workflows/provera-forme.yml).
+// Izlaz 0 = FormSubmit je primio poruku; inače piše šta tačno ne valja.
 //
-//   SITE=https://pecapecaa.github.io/Athlean-fast/ node .github/provera-forme.js
+//   SITE=https://pecapecaa.github.io/Athlean-fast/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
 //
 // Rezervni servis (Web3Forms) se ovde nikad ne poziva: provera meri samo
 // FormSubmit, i ne sme da šalje održavaocu "FormSubmit ne radi" zbog sebe.
