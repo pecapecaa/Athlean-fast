@@ -159,6 +159,9 @@ Kad se poveže pravi domen:
   radi, provera padne i GitHub pošalje mejl održavaocu: održavaocu stiže
   samo kad postoji problem. Ako Marku probna poruka jednog jutra ne stigne,
   FormSubmit prima poruke ali ih ne isporučuje, i Marko javlja održavaocu.
+  GitHub ponekad preskoči zakazano pokretanje, zato postoje tri jutarnja
+  termina: prvi koji krene radi proveru, ostali je preskaču (jedna poruka
+  Marku, najviše jedan mejl o padu).
   Ručno: Actions → Provera forme → Run workflow. GitHub gasi zakazane
   provere posle 60 dana bez izmena u repozitorijumu: tada je dovoljno
   ponovo kliknuti Enable.

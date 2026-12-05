@@ -17,13 +17,25 @@
 # promeniti SITE ispod.
 name: Provera forme
 
+# GitHub zna da preskoči zakazano pokretanje kad je preopterećen (5. dec.
+# nije pokrenuo ni jedno). Zato tri termina: prvi koji stvarno krene radi
+# proveru, ostali vide da je danas već urađena i ne šalju ništa. Marku
+# tako stiže jedna poruka, a održavaocu najviše jedan mejl o padu.
 on:
   schedule:
     - cron: '17 5 * * *'   # svako jutro (05:17 UTC, oko 6-7h kod nas)
+    - cron: '53 5 * * *'   # rezerva
+    - cron: '37 6 * * *'   # rezerva
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read            # da vidi da li je danas već provereno
+
+# Termini koji se poklope (kašnjenje) idu jedan za drugim, ne zajedno.
+concurrency:
+  group: provera-forme
+  cancel-in-progress: false
 
 env:
   SITE: https://pecapecaa.github.io/Athlean-fast/
@@ -34,7 +46,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Da li je danas već provereno
+        id: danas
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Ranije zakazano pokretanje danas koje je završilo (prošlo ili palo).
+          ranije=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/provera-forme.yml/runs" \
+            -f event=schedule -f created=">=$(date -u +%F)" -f per_page=20 \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status == \"completed\" and (.conclusion == \"success\" or .conclusion == \"failure\"))] | length")
+          if [ "${ranije:-0}" -gt 0 ]; then
+            echo "Danas je već provereno, ovaj termin preskače."
+            echo "preskoci=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Sajt je dostupan i ima formular za prijavu
+        if: steps.danas.outputs.preskoci != 'true'
         run: |
           html=$(curl -fsS --retry 3 --retry-delay 20 --max-time 30 "$SITE")
           echo "$html" | grep -q 'id="joinForm"' || { echo "Na početnoj nema formulara za prijavu"; exit 1; }
@@ -43,11 +71,14 @@ jobs:
       # Kroz pregledač, isti put kao poruka posetioca (curl je FormSubmit
       # odbijao). Ako FormSubmit-ova zaštita ne pusti GitHub, log to kaže.
       - uses: actions/checkout@v4
+        if: steps.danas.outputs.preskoci != 'true'
 
       - name: Pregledač za proveru
+        if: steps.danas.outputs.preskoci != 'true'
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
 
       - name: Kontakt forma šalje, FormSubmit prima, posetilac vidi potvrdu
+        if: steps.danas.outputs.preskoci != 'true'
         run: node .github/provera-forme.js
