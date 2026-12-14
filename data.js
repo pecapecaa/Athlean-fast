@@ -6,7 +6,7 @@
 // ===== Adresa sajta =====
 // Menja se na jednom mestu kad se poveže pravi domen. Ista vrednost mora
 // biti i u canonical/og linkovima u index.html (test to proverava).
-const SITE_ORIGIN = 'https://pecapecaa.github.io/Athlean-fast/';
+const SITE_ORIGIN = 'https://athleanfast.com/';
 const BRAND = 'AthLean Fast';
 
 // ===== Kontakt =====
@@ -418,7 +418,7 @@ function questionOptions(q) {
 
 // ===== Linkovi =====
 // Jedan oblik adrese za svaku stranicu, da se linkovi nikad ne razilaze.
-// Relativni su, pa sajt radi i na domenu i u podfolderu (GitHub Pages).
+// Relativni su, pa sajt radi i na domenu i u podfolderu.
 const LEVEL_URL_PARAM = 'n';
 
 function levelHref(id) {

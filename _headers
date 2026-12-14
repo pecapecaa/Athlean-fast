@@ -1,0 +1,47 @@
+# Cloudflare Pages čita ovaj fajl i dodaje ova zaglavlja kad servira sajt.
+# GitHub Pages ga ne objavljuje (Jekyll preskače fajlove sa "_").
+#
+# Keš, pravilo: fajl čija se adresa menja kad mu se menja sadržaj sme da se
+# čuva zauvek; fajl koji se menja pod istom adresom ne sme.
+#   CSS i JS: stranice ih uvek traže sa ?v=<otisak sadržaja> (tools-version.js),
+#             pa je nova verzija nova adresa. Zauvek.
+#   Fontovi:  sadržaj se ne menja. Zauvek.
+#   Slike i video: nemaju ?v=, mogu se zameniti pod istim imenom. Nedelju
+#             dana, uz proveru u pozadini; zamena odmah: novo ime fajla.
+#   HTML:     Cloudflare podrazumevano proverava svaki put (max-age=0); mora
+#             tako, jer nosi ?v= otiske koji puštaju sve ostalo.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+
+/styles.css
+  Cache-Control: public, max-age=31536000, immutable
+/detail.css
+  Cache-Control: public, max-age=31536000, immutable
+/script.js
+  Cache-Control: public, max-age=31536000, immutable
+/data.js
+  Cache-Control: public, max-age=31536000, immutable
+/components.js
+  Cache-Control: public, max-age=31536000, immutable
+/analytics.js
+  Cache-Control: public, max-age=31536000, immutable
+/nivo.js
+  Cache-Control: public, max-age=31536000, immutable
+/detail.js
+  Cache-Control: public, max-age=31536000, immutable
+/provjera.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/videos/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400

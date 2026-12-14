@@ -41,9 +41,9 @@ function resolveSafe(urlPath) {
   return full.startsWith(ROOT) ? full : null;
 }
 
-// On GitHub Pages the site lives under a path (/Athlean-fast/). It is served
-// there too, so a page that names that path (the <base> of 404.html) behaves
-// here as it does in production.
+// When the site lives under a path (SITE_ORIGIN in data.js, as it did on
+// GitHub Pages), it is served there too, so a page that names that path
+// (the <base> of 404.html) behaves here as it does in production.
 const SITE_PATH = (() => {
   try {
     const m = fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8').match(/SITE_ORIGIN = '([^']+)'/);

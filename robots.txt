@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /Athlean-fast/provjera
+Disallow: /provjera
 
-Sitemap: https://pecapecaa.github.io/Athlean-fast/sitemap.xml
+Sitemap: https://athleanfast.com/sitemap.xml

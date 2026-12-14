@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  SITE: https://pecapecaa.github.io/Athlean-fast/
+  SITE: https://athleanfast.com/
 
 jobs:
   provera:

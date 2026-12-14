@@ -162,6 +162,30 @@ async function run() {
     check('security.txt has a contact and has not expired', /^Contact: mailto:/m.test(sec) && expires > new Date(), String(expires));
   }
 
+  // ---- 3c. Cloudflare's _headers: a file cached forever must only ever be
+  //          asked for under a content stamp (?v=), or visitors keep an old copy.
+  {
+    console.log('\n3c. Caching headers');
+    const root = path.join(__dirname, '..');
+    const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+    const forever = [...headers.matchAll(/^(\/[\w.-]+\.(?:css|js))\n\s+Cache-Control:[^\n]*immutable/gm)].map(m => m[1].slice(1));
+    const pages = fs.readdirSync(root).filter(f => f.endsWith('.html'));
+    const unstamped = [];
+    for (const page of pages) {
+      const html = fs.readFileSync(path.join(root, page), 'utf8');
+      for (const m of html.matchAll(/(?:src|href)="([\w.-]+\.(?:css|js))(\?v=[0-9a-f]{8})?"/g)) {
+        if (!m[2]) unstamped.push(`${page}: ${m[1]}`);
+      }
+    }
+    const used = new Set(pages.flatMap(page =>
+      [...fs.readFileSync(path.join(root, page), 'utf8').matchAll(/(?:src|href)="([\w.-]+\.(?:css|js))\?v=/g)].map(m => m[1])));
+    check('every stylesheet and script a page loads carries a ?v= stamp', unstamped.length === 0, unstamped.join(', '));
+    check('each of them is cached forever, and nothing else is', forever.length === used.size && forever.every(f => used.has(f)),
+      `cached: ${forever.join(' ')} | loaded: ${[...used].join(' ')}`);
+    check('security headers apply to every page', /^\/\*\n(?:\s+.+\n)*\s+X-Content-Type-Options: nosniff/m.test(headers)
+      && /Strict-Transport-Security/.test(headers) && /frame-ancestors 'none'/.test(headers));
+  }
+
   // ---- 4. An unknown id is not advertised as a real page.
   {
     console.log('\n4. Unknown ids');

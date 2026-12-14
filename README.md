@@ -4,7 +4,7 @@ Sajt za AthLean Fast: „Atletski izvajano tijelo. Brzo do rezultata."
 Sistem treninga sa vlastitim tijelom i kettlebellom, uz online mentorstvo.
 Statičan sajt (HTML, CSS, JavaScript), bez build koraka.
 
-Uživo: https://pecapecaa.github.io/Athlean-fast/
+Uživo: https://athleanfast.com/
 
 ## Stranice
 
@@ -105,21 +105,27 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 
 ## Domen
 
-Plan: .com kupljen na Cloudflare-u (Markov nalog), sajt na
-Cloudflare Pages povezan sa ovim repozitorijumom (svaki push na `main` se
-sam objavi). Podešavanja Pages projekta: Framework preset "None", Build
-command `node tools-build.js`, Build output directory `_site`.
-`tools-build.js` sklapa sajt bez testova, alatki i README-a, po istom
-spisku kao `_config.yml`.
+https://athleanfast.com, kupljen na Cloudflare-u (Markov nalog; održavalac
+je član naloga kao Administrator). Sajt je na Cloudflare Pages, povezan sa
+ovim repozitorijumom: svaki push na `main` se sam objavi, a svaka druga
+grana dobije probnu adresu (`<grana>.athlean-fast.pages.dev`).
 
-Kad se poveže pravi domen:
-1. Promeniti `SITE_ORIGIN` u `data.js`.
-2. Promeniti canonical i og adrese i JSON-LD u `index.html`, kao i `og:image`
-   u `nivo.html`, `Canonical` u `.well-known/security.txt`, `<base href>` u
-   `404.html` (na `/`) i `SITE` u `.github/workflows/provera-forme.yml`.
-3. Pokrenuti `node tools-sitemap.js`.
-4. Prijaviti sajt u Google Search Console i Bing Webmaster Tools i predati
-   `sitemap.xml`.
+- Pages projekat: Framework preset "None", Build command
+  `node tools-build.js`, Build output directory `_site`. `tools-build.js`
+  sklapa sajt bez testova, alatki i README-a, po istom spisku kao
+  `_config.yml`.
+- `_headers`: bezbednosna zaglavlja i keš (vidi komentar u fajlu; test u
+  `tests/seo.spec.js` pazi da je sve što se čuva zauvek označeno sa ?v=).
+- `www` se preusmerava na adresu bez `www` (Cloudflare Redirect Rule), i
+  uvek HTTPS (Always Use HTTPS).
+- Stara adresa `pecapecaa.github.io/Athlean-fast/...` vodi na isti put na
+  novom domenu: GitHub Pages servira granu `gh-pages`, koja ima samo
+  stranicu za preusmeravanje.
+- Promena domena ubuduće: `SITE_ORIGIN` u `data.js`; canonical, og i JSON-LD
+  u `index.html`, `og:image` u `nivo.html`, canonical u `privatnost.html`,
+  `Canonical` u `.well-known/security.txt`, `SITE` u
+  `.github/workflows/provera-forme.yml`; pa `node tools-sitemap.js` i
+  `node tools-version.js`. Prijaviti u Google Search Console.
 
 ## Bezbednost
 
@@ -169,7 +175,7 @@ Kad se poveže pravi domen:
   nije prijava, a u slučaju greške kaže tačan razlog:
 
   ```
-  SITE=https://pecapecaa.github.io/Athlean-fast/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
+  SITE=https://athleanfast.com/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
   ```
 
   Test skripte: `tests/provera.spec.js`. Ili jednostavno: poruka sa sajta
@@ -177,7 +183,7 @@ Kad se poveže pravi domen:
 - **Jutarnja provera sa Markovog telefona** (`provjera.html`,
   `provjera.js`): iPhone automatizacija (Shortcuts → Automation → Time of
   Day, Daily, Run Immediately, akcija Open URLs) svako jutro otvori
-  `https://pecapecaa.github.io/Athlean-fast/provjera#jutro`. Stranica iz
+  `https://athleanfast.com/provjera#jutro`. Stranica iz
   Safarija, kao posetilac, pošalje probnu poruku "Jutarnja provjera forme
   (automatski, nije prijava)" na adresu za prijave. Bez `#jutro` ne šalje
   ništa; isti dan šalje samo jednom (dugme "Pošalji ipak" za ručno); bez
