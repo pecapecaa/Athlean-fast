@@ -8,4 +8,5 @@ exclude:
   - tests
   - tools-version.js
   - tools-sitemap.js
+  - tools-build.js
   - _config.yml

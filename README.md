@@ -105,6 +105,13 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 
 ## Domen
 
+Plan (isto kao Hercz Wines): .com kupljen na Cloudflare-u, sajt na
+Cloudflare Pages povezan sa ovim repozitorijumom (svaki push na `main` se
+sam objavi). Podešavanja Pages projekta: Framework preset "None", Build
+command `node tools-build.js`, Build output directory `_site`.
+`tools-build.js` sklapa sajt bez testova, alatki i README-a, po istom
+spisku kao `_config.yml`.
+
 Kad se poveže pravi domen:
 1. Promeniti `SITE_ORIGIN` u `data.js`.
 2. Promeniti canonical i og adrese i JSON-LD u `index.html`, kao i `og:image`
@@ -128,7 +135,8 @@ Kad se poveže pravi domen:
 - Formulari: polje-zamka za botove (`_honey`) i ograničenja dužine polja.
 - Iz adrese stranice u mejl i analitiku ulazi samo kratka oznaka izvora
   (slova, brojevi, `-`, `_`) i nivo koji postoji; sve ostalo se odbacuje.
-- `_config.yml` sklanja testove, alatke i README sa javnog sajta.
+- `_config.yml` (GitHub Pages) i `tools-build.js` (Cloudflare Pages)
+  sklanjaju testove, alatke i README sa javnog sajta.
 - `.well-known/security.txt`: kontakt za prijavu bezbednosnog problema
   (važi do datuma u `Expires`, obnoviti pre toga).
 - GitHub Pages ne dozvoljava sopstvena HTTP zaglavlja (HSTS, zabrana

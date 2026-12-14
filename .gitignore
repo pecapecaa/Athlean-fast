@@ -1,2 +1,4 @@
 # Privremeni fajlovi koje Word i Excel ostave dok je dokument otvoren
 ~$*
+# Sajt sklopljen za Cloudflare Pages (node tools-build.js)
+_site/
