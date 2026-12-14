@@ -105,7 +105,7 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 
 ## Domen
 
-Plan (isto kao Hercz Wines): .com kupljen na Cloudflare-u, sajt na
+Plan: .com kupljen na Cloudflare-u (Markov nalog), sajt na
 Cloudflare Pages povezan sa ovim repozitorijumom (svaki push na `main` se
 sam objavi). Podešavanja Pages projekta: Framework preset "None", Build
 command `node tools-build.js`, Build output directory `_site`.
