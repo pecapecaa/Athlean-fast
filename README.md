@@ -116,6 +116,11 @@ verziju (Worker → Deployments).
   istom spisku kao `_config.yml`), pa objavi `_site`. Nepostojeća stranica
   dobija `404.html` sa statusom 404; `nivo.html` se otvara i kao `/nivo`
   (adrese u sitemap-u i canonical su bez `.html`).
+- `worker.js`: jedini kod na Cloudflare-u, samo za `/videos/*`. Cloudflare
+  statički fajlovi uvek šalju ceo fajl, a Safari (iPhone) video pušta samo
+  kad dobije traženi deo (206), pa ga Worker iseče. Veličine videa zapisuje
+  `tools-build.js` u `video-sizes.json` pri svakom buildu (Cloudflare ih
+  Workeru ne kaže). Test: `tests/videos.spec.js`.
 - `_headers`: bezbednosna zaglavlja i keš (vidi komentar u fajlu; test u
   `tests/seo.spec.js` pazi da je sve što se čuva zauvek označeno sa ?v=).
 - `www` se preusmerava na adresu bez `www` (Cloudflare Redirect Rule), i

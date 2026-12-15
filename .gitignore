@@ -1,5 +1,6 @@
 # Privremeni fajlovi koje Word i Excel ostave dok je dokument otvoren
 ~$*
-# Sajt sklopljen za Cloudflare (node tools-build.js) i keš lokalnog wrangler-a
+# Sajt sklopljen za Cloudflare i veličine videa (node tools-build.js), keš lokalnog wrangler-a
 _site/
 .wrangler/
+video-sizes.json

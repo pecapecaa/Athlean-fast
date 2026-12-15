@@ -1,14 +1,18 @@
-// Cloudflare Worker koji služi sajt (samo statički fajlovi, bez koda).
-// "npx wrangler deploy" (komanda koju Cloudflare pokreće posle svakog
-// push-a) prvo sklopi sajt u _site/ (tools-build.js), pa ga objavi.
+// Cloudflare Worker koji služi sajt. "npx wrangler deploy" (komanda koju
+// Cloudflare pokreće posle svakog push-a) prvo sklopi sajt u _site/
+// (tools-build.js), pa ga objavi.
 {
   "name": "athlean-fast",
   "compatibility_date": "2026-12-01",
   "build": {
     "command": "node tools-build.js"
   },
+  // Kod se poziva samo za videe (vidi worker.js: Safari traži delove fajla).
+  "main": "worker.js",
   "assets": {
     "directory": "./_site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/videos/*"],
     // Nepostojeća stranica: 404.html sa statusom 404.
     "not_found_handling": "404-page"
   }

@@ -43,3 +43,14 @@ for (const name of names) {
   fs.cpSync(path.join(ROOT, name), path.join(OUT, name), { recursive: true });
 }
 console.log(`_site: ${names.length} stavki (${names.join(', ')})`);
+
+// Veličine videa za worker.js: Cloudflare ih Workeru ne kaže, a bez njih
+// Safari ne može da dobije deo videa (vidi worker.js).
+const VIDEOS = path.join(OUT, 'videos');
+const sizes = {};
+for (const name of fs.existsSync(VIDEOS) ? fs.readdirSync(VIDEOS).sort() : []) {
+  const stat = fs.statSync(path.join(VIDEOS, name));
+  if (stat.isFile()) sizes['/videos/' + name] = stat.size;
+}
+fs.writeFileSync(path.join(ROOT, 'video-sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
+console.log(`video-sizes.json: ${Object.keys(sizes).length} videa`);

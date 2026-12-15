@@ -10,4 +10,6 @@ exclude:
   - tools-sitemap.js
   - tools-build.js
   - wrangler.jsonc
+  - worker.js
+  - video-sizes.json
   - _config.yml
