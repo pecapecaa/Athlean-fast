@@ -9,7 +9,7 @@ const RECIPIENT_EMAIL = 'markosima14@gmail.com';
 // pregledaču). Isti ključ je i u provjera.js. Prazno: sve ide preko
 // FormSubmit-a.
 const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
-const WEB3FORMS_KEY = '';
+const WEB3FORMS_KEY = 'ac80644d-7195-497c-aba4-2962069aecf4';
 
 // FormSubmit: bez ključa sve ide preko njega; sa ključem je rezerva i alarm
 // (ako Web3Forms ne primi prijavu, ista prijava ide preko FormSubmit-a na isti

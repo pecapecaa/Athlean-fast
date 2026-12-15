@@ -11,7 +11,7 @@
 // Isto kao WEB3FORMS_KEY i RECIPIENT_EMAIL u script.js; test
 // (tests/provera.spec.js) pazi. Sa ključem ide preko Web3Forms-a, bez njega
 // preko FormSubmit-a.
-const CHECK_KEY = '';
+const CHECK_KEY = 'ac80644d-7195-497c-aba4-2962069aecf4';
 const CHECK_ENDPOINT = 'https://formsubmit.co/ajax/markosima14@gmail.com';
 const CHECK_WEB3FORMS = 'https://api.web3forms.com/submit';
 const CHECK_HASH = '#jutro';
