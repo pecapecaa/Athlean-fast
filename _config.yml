@@ -9,4 +9,5 @@ exclude:
   - tools-version.js
   - tools-sitemap.js
   - tools-build.js
+  - wrangler.jsonc
   - _config.yml
