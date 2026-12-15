@@ -173,10 +173,14 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 - Fontovi, slike i videi su na samom sajtu; jedina spoljna usluga od koje
   nešto zavisi je FormSubmit (slanje formulara).
 - Slanje čeka FormSubmit do 20 s (`SEND_TIMEOUT`), a odustaje odmah kad
-  nema interneta. FormSubmit odgovara tek pošto pošalje mejl Marku i mejl
-  zahvalnosti posetiocu, pa sme da kasni. Ako odgovor ne stigne na vreme,
-  posetilac vidi da prijava možda ipak jeste stigla i da sačeka mejl pre
-  ponovnog slanja.
+  nema interneta. FormSubmit odgovara tek pošto pošalje mejl, pa sme da
+  kasni. Ako odgovor ne stigne na vreme, posetilac vidi da je prijava možda
+  ipak stigla i da za svaki slučaj pošalje i mejlom, Viberom ili pozivom.
+- Posetilac ne dobija automatski mejl zahvalnosti (`_autoresponse`). Sa
+  njim je prijava sa iPhone-a stizala Marku, ali FormSubmit nije odgovorio
+  ni za 20 s (jutarnja provera, bez tog mejla, dobija odgovor). Uz to je
+  dozvoljavao da bilo ko natera FormSubmit da pošalje mejl potpisan
+  Markovim imenom na bilo koju adresu. Zahvalnost je na ekranu posle slanja.
 - Svaki neuspeh slanja se beleži u Clarity (oznaka `greska`, npr.
   „slanje: Load failed @ 1.2 s“): razlog i koliko je trajalo, bez onoga što
   je upisano.

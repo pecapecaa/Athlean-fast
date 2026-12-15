@@ -146,7 +146,7 @@ async function run() {
       s['Povrede, zdravstvena ograničenja ili napomene'] === 'Bol u desnom koljenu');
     check('the reply goes to the person who signed up', s._replyto === 'test@example.com');
     check('a person leaves the bots\' trap empty, so FormSubmit passes the sign-up on', s._honey === '', JSON.stringify(s._honey));
-    check('the reply to the person is signed by Marko', /Marko Simović/.test(s._autoresponse || ''));
+    check('FormSubmit is not asked to mail the address typed in (no _autoresponse)', !('_autoresponse' in s), Object.keys(s).join(', '));
     check('the subject names the person and the level',
       /Test Klijent/.test(s._subject) && /Srednji nivo/.test(s._subject), s._subject);
     check('the success screen shows',
@@ -477,8 +477,8 @@ async function run() {
     check('every field has a name it is sent under', ['Ime', 'email', '_subject', 'Poruka'].every(n => form.includes('name="' + n + '"')));
   }
 
-  // ---- 5f. FormSubmit answers only after it has sent the mail (and the
-  //          visitor's thank-you mail), so a slow answer is normal. A sign-up
+  // ---- 5f. FormSubmit answers only after it has sent the mail, so a slow
+  //          answer is normal. A sign-up
   //          that arrives must not be reported as failed: the wait is longer
   //          than the morning check's (provjera.js, confirmed on an iPhone),
   //          and the send is a plain fetch, as there. With no answer at all
@@ -545,8 +545,8 @@ async function run() {
         button: !document.getElementById('joinSubmit').disabled
       }));
       check('with no answer in time: no success claimed, and the other ways are offered', !after.success && after.fallback && after.button, JSON.stringify(after));
-      check('the visitor is told it may still arrive, to watch for the mail before sending again',
-        /potvrda prijema/.test(after.toast) && /mejl/.test(after.toast), after.toast);
+      check('the visitor is told it may still have arrived, and to make sure another way',
+        /potvrda/.test(after.toast) && /možda je ipak stigla/i.test(after.toast) && /ispod/.test(after.toast), after.toast);
       release();
       await page.close();
     }

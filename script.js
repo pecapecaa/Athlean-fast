@@ -39,10 +39,10 @@ const MSG = {
     en: 'Sending failed. Please try again or give us a call.'
   },
   // FormSubmit gave no answer in time: the sign-up may well have arrived
-  // (it only answers after it has also sent the visitor's thank-you email).
+  // (it answers only after it has sent the mail), so not "failed".
   joinUnconfirmed: {
-    sr: 'Nije stigla potvrda prijema. Ako ti za nekoliko minuta ne stigne naš mejl, pošalji ponovo ili se javi telefonom.',
-    en: 'No confirmation came back. If our email does not reach you in a few minutes, send again or give us a call.'
+    sr: 'Nije stigla potvrda da je prijava primljena. Možda je ipak stigla: da budeš siguran, pošalji je i na jedan od načina ispod.',
+    en: 'No confirmation that your sign-up arrived. It may still have: to be sure, also send it one of the ways below.'
   },
   messageFill: { sr: 'Popuni ime, e-mail i poruku', en: 'Please fill in your name, email and message' },
   messageSent: { sr: 'Poruka je poslata!', en: 'Message sent!' },
@@ -768,9 +768,9 @@ function answerLabel(q, value) {
 // or the visitor is offline, the visitor must never be left on "Slanje…"
 // nor lose what they typed: the send gives up after SEND_TIMEOUT, and the
 // form then offers to send the same thing by email, Viber or a call.
-// FormSubmit answers only after it has sent the mail, and for a sign-up also
-// the visitor's thank-you mail, so its answer can take a while; giving up too
-// early reports a failure for a sign-up that did arrive.
+// FormSubmit answers only after it has sent the mail, so its answer can take
+// a while; giving up too early reports a failure for a sign-up that did
+// arrive.
 const SEND_TIMEOUT = 20000;   // ms for FormSubmit
 const BACKUP_TIMEOUT = 8000;  // ms for the backup, after that
 
@@ -908,9 +908,12 @@ async function submitJoin(e) {
     _captcha: 'false',
     _honey: honey(document.getElementById('joinForm')),
     _replyto: d.email,
-    _autoresponse: 'Zdravo ' + d.name + ',\n\nhvala ti na prijavi za ' + BRAND + ' online mentorstvo.\n\n'
-      + 'Tvoj upitnik je stigao. Pregledaću ga i javiti ti se sa sljedećim koracima.\n\n'
-      + 'Marko Simović\n' + BRAND,
+    // No automatic thank-you mail (_autoresponse) to the visitor. It was the
+    // extra mail FormSubmit had to send before answering, and with it a
+    // sign-up from an iPhone arrived but got no answer within 20 s, while the
+    // morning check, without it, is answered. It also let anyone have a mail
+    // signed by Marko sent to any address typed in. The success screen says
+    // thank you instead.
     'Datum i vrijeme': timestamp,
     'Ime i prezime': d.name,
     'Email': d.email,
@@ -933,8 +936,8 @@ async function submitJoin(e) {
   } catch (err) {
     // Never claim a success we cannot verify: everything typed stays in the
     // form so the person can simply press send again, or send it another way.
-    // With no answer in time it may still have arrived: the thank-you mail
-    // tells the visitor, so they are told to watch for it before resending.
+    // With no answer in time it may still have arrived, so the visitor is
+    // told that, and to make sure through one of the other ways.
     console.error('Join submission failed:', err);
     noteSendFailure(err, startedAt);
     clKeep('prijava_neuspjesna');
