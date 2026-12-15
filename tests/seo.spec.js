@@ -186,6 +186,38 @@ async function run() {
       && /Strict-Transport-Security/.test(headers) && /frame-ancestors 'none'/.test(headers));
   }
 
+  // ---- 3d. Cloudflare's visitor statistics: Cloudflare adds its script to
+  //          every HTML page it serves. The policy must let it run on the
+  //          public pages, and keep it off the morning check page, so Marko's
+  //          phone is not counted as a visitor.
+  {
+    console.log('\n3d. Cloudflare visitor statistics');
+    const BEACON = 'https://static.cloudflareinsights.com/beacon.min.js/vtest';
+    const cases = [
+      ['/', true], ['/' + levelHref(LEVELS[0].id), true], ['/privatnost', true], ['/nema-ovoga', true], ['/provjera', false]
+    ];
+    for (const [url, allowed] of cases) {
+      const p = await browser.newPage();
+      await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.blockedURI)); });
+      // As Cloudflare does it: the tag goes in just before </body>.
+      await p.route(BASE + url, async route => {
+        const res = await route.fetch();
+        const html = (await res.text()).replace('</body>',
+          `<script type="module" src="${BEACON}" data-cf-beacon='{"token":"test"}' crossorigin="anonymous"></script></body>`);
+        await route.fulfill({ response: res, body: html });
+      });
+      await p.route('https://static.cloudflareinsights.com/**', route =>
+        route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: 'window.__beacon = true;' }));
+      await p.goto(BASE + url, { waitUntil: 'load' });
+      await p.waitForTimeout(300);
+      const ran = await p.evaluate(() => window.__beacon === true);
+      const blocked = (await p.evaluate(() => window.__csp)).filter(u => u.includes('cloudflareinsights'));
+      if (allowed) check(`${url}: the statistics script runs`, ran && blocked.length === 0, `ran=${ran} blocked=${blocked}`);
+      else check(`${url}: the statistics script is kept off`, !ran && blocked.length === 1, `ran=${ran} blocked=${blocked}`);
+      await p.close();
+    }
+  }
+
   // ---- 4. An unknown id is not advertised as a real page.
   {
     console.log('\n4. Unknown ids');

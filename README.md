@@ -125,6 +125,11 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   kad dobije traženi deo (206), pa ga Worker iseče. Veličine videa zapisuje
   `tools-build.js` u `video-sizes.json` pri svakom buildu (Cloudflare ih
   Workeru ne kaže). Test: `tests/videos.spec.js`.
+- Statistika posjeta: Cloudflare Web Analytics (Markov Cloudflare nalog →
+  Web Analytics), bez kolačića, opisana u politici privatnosti. Skriptu
+  ubacuje sam Cloudflare (sa proverom integriteta), a CSP je dozvoljava
+  (`static.cloudflareinsights.com`) na svim stranicama osim `provjera.html`,
+  da se Markova jutarnja provera ne broji kao posjeta.
 - `_headers`: bezbednosna zaglavlja i keš (vidi komentar u fajlu; test u
   `tests/seo.spec.js` pazi da je sve što se čuva zauvek označeno sa ?v=).
 - `www` se preusmerava na adresu bez `www` (Cloudflare Redirect Rule), i
@@ -141,8 +146,9 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 ## Bezbednost
 
 - **Content-Security-Policy** (meta u svakoj stranici): pregledač izvršava
-  samo skripte sa sajta (i Clarity kad se uključi), podatke šalje samo
-  sajtu, FormSubmit-u i Clarity-ju, a tuđi sadržaj ne može da se ugradi.
+  samo skripte sa sajta, Cloudflare-ovu statistiku (vidi Domen) i Clarity
+  kad se uključi, podatke šalje samo sajtu, FormSubmit-u i Clarity-ju, a
+  tuđi sadržaj ne može da se ugradi.
   Ugrađena je samo kratka skripta za ulaz sa logom (mora pre crtanja), i
   dozvoljena je po otisku (hash) koji `node tools-version.js` upisuje; sve
   ostalo je u `.js` fajlovima. Novi spoljni servis mora prvo da se doda u
