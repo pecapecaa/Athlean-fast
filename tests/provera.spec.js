@@ -17,18 +17,22 @@ function expect(name, ok, detail) {
 
 const CHALLENGE = '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>cf-chl</body></html>';
 
+// FormSubmit's answers to a normal form post: back to the site (_next) once
+// the mail is out, or a page of its own.
 const CASES = [
-  { name: 'FormSubmit takes it: the check passes', status: 200, type: 'application/json', body: '{"success":"true"}', ok: true, why: /primio/ },
-  { name: 'address not activated yet: says Marko must click Activate', status: 200, type: 'application/json',
-    body: '{"success":"false","message":"This form needs Activation. We\'ve sent you an email containing an \'Activate Form\' button."}', ok: false, why: /Activate Form/ },
+  { name: 'FormSubmit takes it and sends the browser back: the check passes', back: true, ok: true, why: /primio.*vratio/ },
+  { name: 'address not activated yet: says Marko must click Activate', status: 200, type: 'text/html',
+    body: '<title>FormSubmit</title><h2>This form needs Activation</h2><p>We\'ve sent you an email containing an \'Activate Form\' button.</p>', ok: false, why: /Activate Form/ },
+  { name: 'a page of its own instead of going back: names it', status: 200, type: 'text/html',
+    body: '<html><head><title>Thanks!</title></head><body>The form was submitted successfully.</body></html>', ok: false, why: /nije vratio posetioca na sajt.*"Thanks!"/ },
   { name: 'Cloudflare blocks the robot: says it is not a fault for visitors', status: 403, type: 'text/html', body: CHALLENGE, ok: false, why: /Cloudflare.*telefona/s },
   { name: 'FormSubmit down: says so', status: 500, type: 'text/html', body: 'Internal error', ok: false, why: /nije odgovorio kako treba/ },
   // The message never gets an answer (blocked before it is sent): the check
   // looks at FormSubmit's home page to tell protection from anything else.
   { name: 'stopped before sending, protection on the home page: names the protection', abort: true,
     home: { status: 403, body: CHALLENGE }, ok: false, why: /Cloudflare.*\nMreža: POST nije prošao/s },
-  { name: 'stopped before sending, home page fine: says what the visitor saw', abort: true,
-    home: { status: 200, body: '<title>FormSubmit</title>' }, ok: false, why: /nije stigla do FormSubmit-a.*video: "[^"]+"/s }
+  { name: 'stopped before sending, home page fine: says the browser could not send it', abort: true,
+    home: { status: 200, body: '<title>FormSubmit</title>' }, ok: false, why: /nije stigla do FormSubmit-a.*\nMreža: POST nije prošao/s }
 ];
 
 (async () => {
@@ -45,8 +49,10 @@ const CASES = [
         const home = c.home || { status: 200, body: '<title>FormSubmit</title>' };
         return route.fulfill({ status: home.status, contentType: 'text/html', body: home.body });
       }
-      sent.push(JSON.parse(route.request().postData() || '{}'));
+      const data = Object.fromEntries(new URLSearchParams(route.request().postData() || ''));
+      sent.push(data);
       if (c.abort) return route.abort('failed');
+      if (c.back) return route.fulfill({ status: 302, headers: { location: data._next } });
       return route.fulfill({ status: c.status, contentType: c.type, body: c.body });
     });
     // As on the live site, with the Web3Forms key set: the check blocks

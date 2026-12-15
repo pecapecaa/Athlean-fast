@@ -42,12 +42,14 @@ async function patchScript(page, edits = []) {
   });
 }
 
+// Answers like FormSubmit: the mail is out, back to the site (_next); or its
+// error page.
 async function stubFormSubmit(page, ok = true) {
   await patchScript(page);
   await page.route('**/api.web3forms.com/**', route => route.abort('blockedbyclient'));
   await page.route('**/formsubmit.co/**', route => route.fulfill(ok
-    ? { status: 200, contentType: 'application/json', body: '{"success":"true"}' }
-    : { status: 500, contentType: 'application/json', body: '{"success":"false"}' }));
+    ? { status: 302, headers: { location: new URLSearchParams(route.request().postData() || '').get('_next') } }
+    : { status: 500, contentType: 'text/html', body: '<h1>FormSubmit: greška</h1>' }));
 }
 
 const calls = page => page.evaluate(() => window.__cl.slice());
@@ -74,6 +76,12 @@ async function fillAndSend(page) {
     await page.click(`#joinQuestions label.choice:has-text("${label}")`);
   }
   await page.click('#joinSubmit');
+  // Off to FormSubmit (the stub) and back; from its error page, Back, as a
+  // visitor would.
+  await page.waitForTimeout(500);
+  await page.waitForLoadState('domcontentloaded');
+  if (!page.url().startsWith(BASE)) await page.goBack();
+  await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(400);
 }
 
@@ -178,7 +186,7 @@ async function run() {
     check('prijava_neuspjesna fires', ev.includes('prijava_neuspjesna'));
     check('prijava_poslata does not', !ev.includes('prijava_poslata'));
     const why = (await tags(page)).greska || '';
-    check('the reason is noted, with how long it took, and nothing typed', /^slanje: HTTP 500 @ \d+(\.\d)? s$/.test(why), why);
+    check('the reason is noted, with how long it took, and nothing typed', /^slanje: vratio se bez potvrde @ \d+(\.\d)? s$/.test(why), why);
     check('the recording is kept', (await upgrades(page)).includes('prijava_neuspjesna'));
     await page.close();
   }

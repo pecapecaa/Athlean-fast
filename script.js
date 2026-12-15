@@ -11,12 +11,14 @@ const RECIPIENT_EMAIL = 'markosima14@gmail.com';
 const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
 const WEB3FORMS_KEY = '';
 
-// Rezerva i alarm: ako Web3Forms ne primi prijavu (greška, ne odgovara), ista
-// prijava ide preko FormSubmit-a na isti mejl, sa naslovom koji počinje sa
-// „⚠ Web3Forms ne radi“: prijava stiže, a odmah se vidi da glavni put ne
-// radi. FormSubmit pri prvoj poruci sa novog sajta šalje link za potvrdu
-// („Activate Form“) na taj mejl: dok se ne klikne, preko njega ništa ne stiže.
-const FORMSUBMIT_ENDPOINT = 'https://formsubmit.co/ajax/' + RECIPIENT_EMAIL;
+// FormSubmit: bez ključa sve ide preko njega; sa ključem je rezerva i alarm
+// (ako Web3Forms ne primi prijavu, ista prijava ide preko FormSubmit-a na isti
+// mejl, sa naslovom koji počinje sa „⚠ Web3Forms ne radi“). FormSubmit pri
+// prvoj poruci sa novog sajta šalje link za potvrdu („Activate Form“) na taj
+// mejl: dok se ne klikne, preko njega ništa ne stiže.
+// Šalje se kao obična forma (pregledač ode na FormSubmit i on ga vrati na
+// sajt sa ?poslato=…), ne preko fetch-a: vidi „Sending“ ispod.
+const FORMSUBMIT_PAGE = 'https://formsubmit.co/' + RECIPIENT_EMAIL;
 
 const LANG_KEY = 'afLang';
 let currentLang = 'sr';
@@ -38,12 +40,16 @@ const MSG = {
   badAge: { sr: 'Godine treba da budu između 14 i 99', en: 'Age should be between 14 and 99' },
   answerAll: { sr: 'Odgovori na sva obavezna pitanja', en: 'Please answer all the required questions' },
   sending: { sr: 'Slanje…', en: 'Sending…' },
+  sendingWait: {
+    sr: 'Šaljem… ovo zna potrajati i do pola minuta. Ne zatvaraj stranicu.',
+    en: 'Sending… this can take up to half a minute. Please keep this page open.'
+  },
   joinFailed: {
     sr: 'Slanje nije uspjelo. Pokušaj ponovo ili se javi telefonom.',
     en: 'Sending failed. Please try again or give us a call.'
   },
-  // FormSubmit gave no answer in time: the sign-up may well have arrived
-  // (it answers only after it has sent the mail), so not "failed".
+  // No word back from FormSubmit (it did not send the visitor back here, or
+  // not in time): the sign-up may well have arrived, so not "failed".
   joinUnconfirmed: {
     sr: 'Nije stigla potvrda da je prijava primljena. Možda je ipak stigla: da budeš siguran, pošalji je i na jedan od načina ispod.',
     en: 'No confirmation that your sign-up arrived. It may still have: to be sure, also send it one of the ways below.'
@@ -51,6 +57,10 @@ const MSG = {
   messageFill: { sr: 'Popuni ime, e-mail i poruku', en: 'Please fill in your name, email and message' },
   messageSent: { sr: 'Poruka je poslata!', en: 'Message sent!' },
   messageFailed: { sr: 'Greška pri slanju poruke. Pokušaj ponovo.', en: 'The message could not be sent. Please try again.' },
+  messageUnconfirmed: {
+    sr: 'Nije stigla potvrda da je poruka poslata. Možda je ipak stigla: da budeš siguran, pošalji je i na jedan od načina ispod.',
+    en: 'No confirmation that your message arrived. It may still have: to be sure, also send it one of the ways below.'
+  },
   fallbackTitle: {
     sr: 'Slanje trenutno ne prolazi. Pošalji isto direktno, ništa od upisanog se ne gubi:',
     en: 'Sending is not getting through right now. Send the same directly, everything you typed is kept:'
@@ -669,12 +679,17 @@ function openJoin(opts) {
   if (o.level) clTag('nivo', o.level);
   clEvent('prijava_otvorena');
 
+  showJoinOverlay();
+  document.getElementById('jName').focus({ preventScroll: true });
+}
+
+function showJoinOverlay() {
   const overlay = document.getElementById('joinOverlay');
+  if (overlay.classList.contains('active')) return;
   overlay.classList.add('active');
   overlay.removeAttribute('inert');
   setPageInert(true);
   document.body.style.overflow = 'hidden';
-  document.getElementById('jName').focus({ preventScroll: true });
 }
 
 // While the form is open, the page behind it can be neither tabbed to nor
@@ -772,15 +787,22 @@ function answerLabel(q, value) {
 // visitor must never be left on "Slanje…" nor lose what they typed: each
 // send has a time limit, and the form then offers to send the same thing by
 // email, Viber or a call.
-// Web3Forms answers at once. FormSubmit answers only after it has sent the
-// mail, so its answer can take a while; giving up too early reports a
-// failure for a message that did arrive.
-const WEB3FORMS_TIMEOUT = 12000;  // ms
-const SEND_TIMEOUT = 20000;       // ms for FormSubmit
+//
+// FormSubmit gets the message as a normal form submit, the way it is built
+// for, not by fetch. Measured on 15 Dec 2026: FormSubmit took 14–23 s to
+// answer even the CORS pre-check a fetch sends first, and a sign-up sent by
+// fetch gave up at 20 s, before the mail had gone out ("Nije stigla potvrda",
+// and nothing arrived). A normal submit has no pre-check and no CORS: the
+// browser waits as long as FormSubmit takes, and FormSubmit sends the visitor
+// back here (_next) with ?poslato=prijava or ?poslato=poruka, where the
+// success is shown.
+const WEB3FORMS_TIMEOUT = 12000;  // ms; Web3Forms answers at once
+const LEAVE_TIMEOUT = 75000;      // ms; still here this long after the submit: no answer
+const SENT_PARAM = 'poslato';
 
-// One JSON post with a time limit. A plain fetch, without keepalive: a
-// keepalive sign-up from an iPhone arrived but was reported as failed.
-// What went wrong is kept in the error's message, for Clarity.
+// One JSON post with a time limit (Web3Forms). A plain fetch, without
+// keepalive: a keepalive sign-up from an iPhone arrived but was reported as
+// failed. What went wrong is kept in the error's message, for Clarity.
 async function postJson(url, body, timeout) {
   const abort = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), timeout) : 0;
@@ -808,10 +830,16 @@ async function postJson(url, body, timeout) {
   }
 }
 
-// Why a send failed, in a few words: no answer in time, or what the browser
-// or the service said ("Load failed", "HTTP 500", "This form needs Activation").
+// Why a send failed, in a few words: no answer, or what the browser or the
+// service said ("Load failed", "HTTP 500"). AbortError means no word back:
+// it may still have arrived.
 const timedOut = err => !!err && err.name === 'AbortError';
 const failReason = err => String((err && err.message) || 'nepoznato').slice(0, 120);
+function noAnswer(message) {
+  const err = new Error(message);
+  err.name = 'AbortError';
+  return err;
+}
 
 // A failed send, in Clarity: the reason and how long it took, so a failure a
 // visitor saw can be explained afterwards. No form content goes in.
@@ -829,29 +857,90 @@ function web3formsBody(payload) {
   return body;
 }
 
-// Web3Forms first. If it fails, the same message goes through FormSubmit as
-// an alarm; only if both fail does the send fail. With no key, or for a bot
-// caught by the trap, FormSubmit alone: it drops what the trap caught, where
-// Web3Forms would pass it on.
-async function sendForm(payload) {
+// While the browser is over at FormSubmit, what was sent is kept in this tab
+// (sessionStorage, gone when the tab is closed). If the visitor comes back
+// without FormSubmit's "sent" (its error page, the browser's, or Back), the
+// form shows it again with the other ways to send it.
+const PENDING_KEY = 'afSlanje';
+const PENDING_MINUTES = 15;
+
+function savePending(entry) {
+  try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(entry)); } catch (err) { /* storage off */ }
+}
+
+// Read once: whatever was pending is dealt with now, then forgotten.
+function takePending() {
+  let entry = null;
+  try {
+    entry = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch (err) { return null; }
+  if (!entry || !entry.at || !entry.payload || Date.now() - entry.at > PENDING_MINUTES * 60000) return null;
+  return entry;
+}
+
+// The message to FormSubmit as a normal form submit. `kind` comes back in the
+// address (?poslato=prijava), `keep` is what the page needs if the visitor
+// comes back without it: { payload, subject, tags, source }.
+// Resolves 'otislo' once the browser leaves for FormSubmit's answer; rejects
+// as "no answer" if the page is still here after LEAVE_TIMEOUT.
+function postViaPage(fields, kind, keep) {
+  const back = new URL(location.pathname, location.origin);
+  back.searchParams.set(SENT_PARAM, kind);
+  savePending(Object.assign({ kind, at: Date.now() }, keep));
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = FORMSUBMIT_PAGE;
+  form.acceptCharset = 'UTF-8';
+  form.hidden = true;
+  form.dataset.salje = '1';
+  const all = Object.assign({}, fields, { _next: back.href });
+  Object.keys(all).forEach(name => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = String(all[name]);
+    form.appendChild(input);
+  });
+  document.body.appendChild(form);
+  showToast(t(MSG.sendingWait), false, LEAVE_TIMEOUT);
+  return new Promise((resolve, reject) => {
+    let timer = 0;
+    const left = () => {
+      clearTimeout(timer);
+      resolve('otislo');
+    };
+    timer = setTimeout(() => {
+      window.removeEventListener('pagehide', left);
+      form.remove();
+      takePending();
+      reject(noAnswer('FormSubmit ne odgovara ' + LEAVE_TIMEOUT / 1000 + ' s'));
+    }, LEAVE_TIMEOUT);
+    window.addEventListener('pagehide', left, { once: true });
+    form.submit();
+  });
+}
+
+// Web3Forms first, by fetch: it answers at once, and then the form says
+// "sent" on the spot ('web3forms'). If it fails, the same message goes to
+// FormSubmit as an alarm. With no key, or for a bot caught by the trap,
+// FormSubmit alone: it drops what the trap caught, where Web3Forms would pass
+// it on. FormSubmit means leaving for its answer ('otislo').
+async function sendForm(payload, kind, keep) {
   if (navigator.onLine === false) throw new Error('offline');
-  if (!WEB3FORMS_KEY || payload._honey) {
-    await postJson(FORMSUBMIT_ENDPOINT, payload, SEND_TIMEOUT);
-    return 'formsubmit';
-  }
+  if (!WEB3FORMS_KEY || payload._honey) return postViaPage(payload, kind, keep);
   try {
     await postJson(WEB3FORMS_URL, web3formsBody(payload), WEB3FORMS_TIMEOUT);
     return 'web3forms';
   } catch (err) {
     const reason = failReason(err);
+    clTag('greska', ('Web3Forms: ' + reason).slice(0, 200));
+    clEvent('web3forms_pao');
     const alarm = Object.assign({}, payload, {
       _subject: '⚠ Web3Forms ne radi | ' + (payload._subject || BRAND),
       'Zašto rezerva': 'Web3Forms: ' + reason + '. Stiglo preko rezerve (FormSubmit).'
     });
-    await postJson(FORMSUBMIT_ENDPOINT, alarm, SEND_TIMEOUT);
-    clTag('greska', ('Web3Forms: ' + reason).slice(0, 200));
-    clEvent('web3forms_pao');
-    return 'rezerva';
+    return postViaPage(alarm, kind, keep);
   }
 }
 
@@ -943,41 +1032,54 @@ async function submitJoin(e) {
   };
   JOIN_QUESTIONS.forEach(q => { payload[q.label.sr] = answerLabel(q, answers[q.id]) || '-'; });
 
+  const tags = { nivo: answers.nivo || '', cilj: [].concat(answers.cilj || []).join(',') };
+  const fallbackSubject = BRAND + ' | Prijava | ' + d.name;
+
   const submitBtn = document.getElementById('joinSubmit');
   const originalText = submitBtn.textContent;
   submitBtn.disabled = true;
   submitBtn.textContent = t(MSG.sending);
 
-  const joinForm = document.getElementById('joinForm');
-  hideSendFallback(joinForm);
+  hideSendFallback(document.getElementById('joinForm'));
   const startedAt = Date.now();
+  let how = '';
   try {
-    await sendForm(payload);
+    how = await sendForm(payload, 'prijava', { payload, subject: fallbackSubject, tags, source: join.source });
   } catch (err) {
-    // Never claim a success we cannot verify: everything typed stays in the
-    // form so the person can simply press send again, or send it another way.
-    // With no answer in time it may still have arrived, so the visitor is
-    // told that, and to make sure through one of the other ways.
-    console.error('Join submission failed:', err);
-    noteSendFailure(err, startedAt);
-    clKeep('prijava_neuspjesna');
-    clEvent('prijava_neuspjesna');
-    showToast(t(timedOut(err) ? MSG.joinUnconfirmed : MSG.joinFailed), false);
-    showSendFallback(joinForm, BRAND + ' | Prijava | ' + d.name, payload);
+    joinNotSent(err, startedAt, payload, fallbackSubject);
     submitBtn.disabled = false;
     submitBtn.textContent = originalText;
     return;
   }
+  // On its way to FormSubmit, which brings the visitor back with ?poslato.
+  if (how === 'otislo') return;
+  submitBtn.disabled = false;
+  submitBtn.textContent = originalText;
+  joinSucceeded(tags);
+}
 
+// Never claim a success we cannot verify: everything typed stays in the form
+// so the person can simply press send again, or send it another way. With no
+// word back it may still have arrived, so the visitor is told that, and to
+// make sure through one of the other ways.
+function joinNotSent(err, startedAt, payload, subject) {
+  console.error('Join submission failed:', err);
+  noteSendFailure(err, startedAt);
+  clKeep('prijava_neuspjesna');
+  clEvent('prijava_neuspjesna');
+  showToast(t(timedOut(err) ? MSG.joinUnconfirmed : MSG.joinFailed), false);
+  showSendFallback(document.getElementById('joinForm'), subject, payload);
+}
+
+function joinSucceeded(tags) {
   join.sent = true;
   clearDraft();
   hideToast();
   clKeep('prijava_poslata');
-  clTag('nivo', answers.nivo || '');
-  clTag('cilj', [].concat(answers.cilj || []).join(','));
+  clTag('nivo', (tags && tags.nivo) || '');
+  clTag('cilj', (tags && tags.cilj) || '');
   clEvent('prijava_poslata');
-  submitBtn.disabled = false;
-  submitBtn.textContent = originalText;
+  showJoinOverlay();
   document.getElementById('joinFormWrap').hidden = true;
   document.getElementById('joinProgress').hidden = true;
   document.getElementById('joinSuccess').hidden = false;
@@ -1007,23 +1109,95 @@ async function submitContact(e) {
     _replyto: email,
     'Ime': name, 'Email': email, 'Naslov': subject, 'Poruka': message
   };
+  const fallbackSubject = BRAND + ' | ' + subject;
   hideSendFallback(form);
   const startedAt = Date.now();
+  let how = '';
   try {
-    await sendForm(payload);
-    clEvent('poruka_poslata');
-    showToast(t(MSG.messageSent));
-    form.reset();
+    how = await sendForm(payload, 'poruka', { payload, subject: fallbackSubject });
   } catch (err) {
-    console.error('Contact submission failed:', err);
-    noteSendFailure(err, startedAt);
-    clEvent('poruka_neuspjesna');
-    showToast(t(MSG.messageFailed), false);
-    showSendFallback(form, BRAND + ' | ' + subject, payload);
-  } finally {
+    messageNotSent(err, startedAt, payload, fallbackSubject);
     btn.disabled = false;
     btn.textContent = originalText;
+    return;
   }
+  if (how === 'otislo') return;
+  btn.disabled = false;
+  btn.textContent = originalText;
+  form.reset();
+  messageSucceeded();
+}
+
+function messageNotSent(err, startedAt, payload, subject) {
+  console.error('Contact submission failed:', err);
+  noteSendFailure(err, startedAt);
+  clEvent('poruka_neuspjesna');
+  showToast(t(timedOut(err) ? MSG.messageUnconfirmed : MSG.messageFailed), false);
+  showSendFallback(document.getElementById('contactForm'), subject, payload);
+}
+
+function messageSucceeded() {
+  clEvent('poruka_poslata');
+  showToast(t(MSG.messageSent));
+}
+
+// ===== Back from FormSubmit =====
+// FormSubmit sends the visitor back with ?poslato=prijava (or =poruka) once
+// the mail is out: the success is shown, and the address tidied.
+function arrivedAfterSend() {
+  const params = new URLSearchParams(location.search);
+  const kind = params.get(SENT_PARAM);
+  const pending = takePending();
+  if (kind) {
+    params.delete(SENT_PARAM);
+    const rest = params.toString();
+    try {
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (err) { /* cosmetic */ }
+    if (kind === 'prijava') {
+      joinSucceeded(pending && pending.kind === 'prijava' ? pending.tags : null);
+    } else if (kind === 'poruka') {
+      goToSection(document.getElementById('contact'), 'instant');
+      messageSucceeded();
+    }
+    return;
+  }
+  // Here again without FormSubmit's "sent": its error page, the browser's
+  // ("cannot open the page"), or Back before it answered.
+  if (pending) cameBackUnsent(pending);
+}
+
+function cameBackUnsent(pending) {
+  const err = noAnswer('vratio se bez potvrde');
+  if (pending.kind === 'prijava') {
+    if (!document.getElementById('joinOverlay').classList.contains('active')) openJoin({ source: pending.source });
+    setJoinStep(2);
+    joinNotSent(err, pending.at, pending.payload, pending.subject);
+    return;
+  }
+  const fill = { cName: 'Ime', cEmail: 'Email', cSubject: 'Naslov', cMessage: 'Poruka' };
+  Object.keys(fill).forEach(id => {
+    const el = document.getElementById(id);
+    const value = pending.payload[fill[id]];
+    if (el && !el.value && typeof value === 'string') el.value = value;
+  });
+  goToSection(document.getElementById('contact'), 'instant');
+  messageNotSent(err, pending.at, pending.payload, pending.subject);
+}
+
+// Back from FormSubmit's page, the browser may bring this page back from its
+// memory just as it was left, "Slanje…" on the button: it is set right, and
+// if FormSubmit never sent the visitor back, they are told so.
+function resumeFromMemory(e) {
+  if (!e.persisted) return;
+  document.querySelectorAll('form[data-salje]').forEach(f => f.remove());
+  document.querySelectorAll('#joinSubmit, #contactForm button[type="submit"]').forEach(btn => {
+    btn.disabled = false;
+    btn.textContent = btn.dataset[currentLang] || btn.dataset.sr || btn.textContent;
+  });
+  hideToast();
+  const pending = takePending();
+  if (pending) cameBackUnsent(pending);
 }
 
 // ===== Language =====
@@ -1062,14 +1236,14 @@ function hideToast() {
   toast.classList.remove('active');
 }
 
-function showToast(msg, success = true) {
+function showToast(msg, success = true, ms = 0) {
   const toast = document.getElementById('toast');
   toast.innerHTML = success ? '<span class="toast-check" aria-hidden="true">✓</span>' : '';
   toast.appendChild(document.createTextNode(msg));
   toast.classList.add('active');
   clearTimeout(showToast._timer);
   // Long enough to read: about 15 characters a second, never under 3.2 s.
-  showToast._timer = setTimeout(() => toast.classList.remove('active'), Math.max(3200, msg.length * 65));
+  showToast._timer = setTimeout(() => toast.classList.remove('active'), ms || Math.max(3200, msg.length * 65));
 }
 
 // ===== Motion =====
@@ -1534,6 +1708,8 @@ document.addEventListener('DOMContentLoaded', () => {
   safely('citaj-dalje', aboutReadMore);
   safely('sidro', landOnHash);
   safely('prijava-iz-linka', openJoinFromUrl);
+  safely('poslato', arrivedAfterSend);
+  window.addEventListener('pageshow', e => safely('povratak', () => resumeFromMemory(e)));
   safely('brojevi', animateCounters);
   safely('kettlebelli', dropOnArrival);
   safely('donja-traka', mobileJoinBar);

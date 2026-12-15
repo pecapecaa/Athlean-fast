@@ -43,19 +43,45 @@ async function patchScript(page, edits = []) {
   });
 }
 
-// Records what would have been sent, and answers like FormSubmit does.
+// What a form posted, as an object (a normal form submit: urlencoded).
+const formData = req => Object.fromEntries(new URLSearchParams(req.postData() || ''));
+
+// Records what would have been sent, and answers like FormSubmit does: the
+// mail is out, back to the site (_next); or its error page. Each send also
+// notes how it came: method, a page navigation or not, content type.
 // Web3Forms is never reached unless a test stubs it itself.
 async function stubFormSubmit(page, ok = true) {
   const sent = [];
+  sent.how = [];
   await patchScript(page);
   await page.route('**/api.web3forms.com/**', route => route.abort('blockedbyclient'));
   await page.route('**/formsubmit.co/**', async route => {
-    sent.push(JSON.parse(route.request().postData() || '{}'));
+    const req = route.request();
+    sent.how.push({ method: req.method(), page: req.isNavigationRequest(), type: req.headers()['content-type'] || '' });
+    if (req.method() !== 'POST') return route.abort();
+    const data = formData(req);
+    sent.push(data);
     await route.fulfill(ok
-      ? { status: 200, contentType: 'application/json', body: '{"success":"true"}' }
-      : { status: 500, contentType: 'application/json', body: '{"success":"false"}' });
+      ? { status: 302, headers: { location: data._next } }
+      : { status: 500, contentType: 'text/html', body: '<h1>FormSubmit: greška</h1>' });
   });
   return sent;
+}
+
+// After pressing send: the browser goes to FormSubmit (the stub) and comes
+// back to the site with ?poslato, or stays on FormSubmit's error page.
+async function settle(page, ms = 500) {
+  await page.waitForTimeout(ms);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(200);
+}
+
+// From FormSubmit's error page (or the browser's), Back to the site, as a
+// visitor would.
+async function backFromFormSubmit(page) {
+  if (!new URL(page.url()).href.startsWith(BASE)) await page.goBack();
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
 }
 
 async function fillContact(page, over) {
@@ -146,8 +172,11 @@ async function run() {
     await answerAll(page);
     await page.fill('#q_napomena', 'Bol u desnom koljenu');
     await page.click('#joinSubmit');
-    await page.waitForTimeout(400);
+    await settle(page);
     check('one sign-up is sent', sent.length === 1, `sent ${sent.length}`);
+    check('as a normal form submit: no fetch, so no CORS pre-check and no time limit of its own',
+      sent.how.length === 1 && sent.how[0].method === 'POST' && sent.how[0].page
+      && /application\/x-www-form-urlencoded/.test(sent.how[0].type), JSON.stringify(sent.how));
     const s = sent[0] || {};
     check('it carries the contact details',
       s['Ime i prezime'] === 'Test Klijent' && s['Email'] === 'test@example.com' && s['Telefon'] === '065 123 4567');
@@ -165,8 +194,11 @@ async function run() {
     check('FormSubmit is not asked to mail the address typed in (no _autoresponse)', !('_autoresponse' in s), Object.keys(s).join(', '));
     check('the subject names the person and the level',
       /Test Klijent/.test(s._subject) && /Srednji nivo/.test(s._subject), s._subject);
-    check('the success screen shows',
-      await page.evaluate(() => !document.getElementById('joinSuccess').hidden));
+    check('FormSubmit shows no captcha page, and sends the visitor back to the site',
+      s._captcha === 'false' && s._next === BASE + '/?poslato=prijava', s._next);
+    check('back on the site, the success screen shows',
+      await page.evaluate(() => !document.getElementById('joinSuccess').hidden && document.getElementById('joinOverlay').classList.contains('active')));
+    check('and the address is tidied', new URL(page.url()).search === '', page.url());
 
     // A bot fills every field it finds, the hidden trap too.
     {
@@ -176,7 +208,7 @@ async function run() {
       await bot.evaluate(() => { document.querySelectorAll('input[name="_honey"]').forEach(i => { i.value = 'http://spam.example'; }); });
       await bot.fill('#cName', 'Bot'); await bot.fill('#cEmail', 'bot@example.com'); await bot.fill('#cMessage', 'Buy now');
       await bot.click('#contactForm button[type="submit"]');
-      await bot.waitForTimeout(400);
+      await settle(bot);
       check('a bot that fills the hidden trap is flagged for FormSubmit to drop', (botSent[0] || {})._honey === 'http://spam.example');
       check('the trap is never seen nor reached by tab',
         await bot.evaluate(() => [...document.querySelectorAll('input[name="_honey"]')].every(i => i.tabIndex === -1 && i.getBoundingClientRect().right < 0)));
@@ -224,7 +256,12 @@ async function run() {
     await page.click('#joinNext');
     await answerAll(page);
     await page.click('#joinSubmit');
-    await page.waitForTimeout(400);
+    await settle(page);
+    await backFromFormSubmit(page);
+    check('Back from FormSubmit\'s error page: the sign-up is open again, at the questionnaire',
+      await isOpen(page) && await step(page) === 2);
+    check('the visitor is told it may still have arrived, and to make sure another way',
+      /možda je ipak stigla/i.test(await page.textContent('#toast')), await page.textContent('#toast'));
     check('no success is claimed',
       await page.evaluate(() => document.getElementById('joinSuccess').hidden));
     check('the answers are still there', await checked(page, 'cilj') === 'definicija,zdravlje');
@@ -259,7 +296,8 @@ async function run() {
       await answerAll(page);
       await setup(page);
       await page.click('#joinSubmit');
-      await page.waitForTimeout(500);
+      await settle(page);
+      await backFromFormSubmit(page);
       const shown = await page.evaluate(() => {
         const box = document.querySelector('#joinForm .send-fallback');
         return !!box && !box.hidden && document.getElementById('joinSuccess').hidden && !document.getElementById('joinSubmit').disabled;
@@ -273,7 +311,8 @@ async function run() {
     await page.goto(BASE + '/');
     await page.fill('#cName', 'Ana'); await page.fill('#cEmail', 'ana@example.com'); await page.fill('#cMessage', 'Pitanje o treningu');
     await page.click('#contactForm button[type="submit"]');
-    await page.waitForTimeout(400);
+    await settle(page);
+    await backFromFormSubmit(page);
     const mail = await page.evaluate(() => {
       const a = document.querySelector('#contactForm .send-fallback [data-fallback="mail"]');
       return a ? decodeURIComponent(a.getAttribute('href')) : '';
@@ -316,7 +355,7 @@ async function run() {
       await page.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents === 'none'));
     await answerAll(page);
     await page.click('#joinSubmit');
-    await page.waitForTimeout(500);
+    await settle(page);
     check('the success screen comes without the earlier error message over it', sent.length === 1
       && await page.evaluate(() => !document.getElementById('toast').classList.contains('active')));
     await page.close();
@@ -347,7 +386,8 @@ async function run() {
       await page.click('#joinNext');
       await answerAll(page);
       await page.click('#joinSubmit');
-      await page.waitForTimeout(600);
+      await settle(page, 600);
+      await backFromFormSubmit(page);
     };
     const state = page => page.evaluate(() => ({
       success: !document.getElementById('joinSuccess').hidden,
@@ -422,7 +462,7 @@ async function run() {
       await page.click('#joinNext');
       await answerAll(page);
       await page.click('#joinSubmit');
-      await page.waitForTimeout(600);
+      await settle(page, 600);
       check('a bot caught by the trap never reaches Web3Forms, and goes to FormSubmit flagged',
         got.length === 0 && formsubmit.length === 1 && formsubmit[0]._honey === 'spam', `${got.length} / ${formsubmit.length}`);
       await page.close();
@@ -450,7 +490,7 @@ async function run() {
     await page.click('#joinNext');
     await answerAll(page);
     await page.click('#joinSubmit');
-    await page.waitForTimeout(500);
+    await settle(page);
     check('the sign-up goes out with the restored details', sent.length === 1 && sent[0]['Ime i prezime'] === 'Marija Nacrt');
     await page.reload();
     await page.click('#navJoin');
@@ -496,7 +536,7 @@ async function run() {
     const questions = await page.$$eval('#joinQuestions .join-question', els => els.length);
     await answerAll(page);
     await page.click('#joinSubmit');
-    await page.waitForTimeout(500);
+    await settle(page);
     check('with the strip and the transformations broken, the questionnaire is still there', questions > 0, `${questions}`);
     check('and the sign-up still goes out', sent.length === 1);
     check('the failures were caught, not thrown at the visitor', errors.length === 0, errors.join(' | '));
@@ -512,21 +552,17 @@ async function run() {
     check('every field has a name it is sent under', ['Ime', 'email', '_subject', 'Poruka'].every(n => form.includes('name="' + n + '"')));
   }
 
-  // ---- 5f. FormSubmit answers only after it has sent the mail, so a slow
-  //          answer is normal. A sign-up
-  //          that arrives must not be reported as failed: the wait is longer
-  //          than the morning check's (provjera.js, confirmed on an iPhone),
-  //          and the send is a plain fetch, as there. With no answer at all
-  //          the visitor is told it may still have arrived.
+  // ---- 5f. FormSubmit is slow (measured 15 Dec 2026: 14-23 s even for the
+  //          CORS pre-check), and a fetch sign-up that gave up at 20 s never
+  //          arrived. So it is a normal form submit: the page waits for
+  //          FormSubmit as long as it takes, says so, and only after 75 s with
+  //          no answer tells the visitor it may still have arrived.
   {
     console.log('\n5f. A slow FormSubmit');
     const src = fs.readFileSync(path.join(__dirname, '..', 'script.js'), 'utf8');
-    const wait = Number((src.match(/const SEND_TIMEOUT = (\d+);/) || [])[1]);
-    const morning = Number((fs.readFileSync(path.join(__dirname, '..', 'provjera.js'), 'utf8').match(/const CHECK_TIMEOUT = (\d+);/) || [])[1]);
-    check('the sign-up waits for FormSubmit at least as long as the morning check does', wait >= morning && morning > 0, `${wait} / ${morning}`);
+    const wait = Number((src.match(/const LEAVE_TIMEOUT = (\d+);/) || [])[1]);
+    check('the page waits for FormSubmit well beyond its slowest measured answer', wait >= 60000, String(wait));
 
-    // The page's own timeout made short, so the test does not wait 20 s.
-    const withTimeout = (page, ms) => patchScript(page, [[/const SEND_TIMEOUT = \d+;/, `const SEND_TIMEOUT = ${ms};`]]);
     const sendSignUp = async page => {
       await page.goto(BASE + '/');
       await page.click('#navJoin');
@@ -535,39 +571,52 @@ async function run() {
       await answerAll(page);
       await page.click('#joinSubmit');
     };
+    // FormSubmit "still answering": the form's submit is held in the page (as
+    // a browser holds the page while it waits) and let go on demand. Holding
+    // the request itself would not do: Playwright cannot read a page whose
+    // navigation is pending.
+    const holdSubmit = page => page.addInitScript(() => {
+      const real = HTMLFormElement.prototype.submit;
+      window.__held = [];
+      HTMLFormElement.prototype.submit = function () { window.__held.push(this); };
+      window.__answer = () => real.call(window.__held.shift());
+    });
 
     {
       const page = await browser.newPage();
       await page.addInitScript(() => {
         const real = window.fetch;
-        window.__inits = [];
-        window.fetch = function (url, init) {
-          window.__inits.push({ url: String(url), keepalive: !!(init && init.keepalive) });
+        window.__fetched = [];
+        window.fetch = function (url) {
+          window.__fetched.push(String(url));
           return real.apply(this, arguments);
         };
       });
-      await withTimeout(page, 3000);
-      await page.route('**/formsubmit.co/**', async route => {
-        await new Promise(r => setTimeout(r, 1500));
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' });
-      });
+      await holdSubmit(page);
+      const sent = await stubFormSubmit(page);
       await sendSignUp(page);
-      await page.waitForTimeout(2500);
-      const done = await page.evaluate(() => !document.getElementById('joinSuccess').hidden);
-      check('a slow answer that comes within the wait ends on the success screen', done);
-      const inits = await page.evaluate(() => window.__inits.filter(i => /formsubmit\.co/.test(i.url)));
-      check('the sign-up is sent as a plain fetch, without keepalive', inits.length === 1 && !inits[0].keepalive, JSON.stringify(inits));
+      await page.waitForTimeout(1200);
+      const waiting = await page.evaluate(() => ({
+        toast: document.getElementById('toast').textContent,
+        shown: document.getElementById('toast').classList.contains('active'),
+        button: document.getElementById('joinSubmit').disabled,
+        held: window.__held.length,
+        fetched: window.__fetched.filter(u => /formsubmit\.co/.test(u))
+      }));
+      check('while FormSubmit takes its time, the visitor is told to wait and keep the page open',
+        waiting.held === 1 && waiting.shown && /pola minuta/.test(waiting.toast) && /Ne zatvaraj/.test(waiting.toast) && waiting.button, JSON.stringify(waiting));
+      check('nothing is sent to FormSubmit by fetch', waiting.fetched.length === 0, JSON.stringify(waiting.fetched));
+      await page.evaluate(() => window.__answer());
+      await settle(page);
+      check('when FormSubmit does answer, the success screen shows', sent.length === 1
+        && await page.evaluate(() => !document.getElementById('joinSuccess').hidden));
       await page.close();
     }
     {
       const page = await browser.newPage();
-      await withTimeout(page, 1000);
-      let release;
-      const held = new Promise(r => { release = r; });
-      await page.route('**/formsubmit.co/**', async route => {
-        await held;
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }).catch(() => {});
-      });
+      await holdSubmit(page);
+      await stubFormSubmit(page);
+      await patchScript(page, [[/const LEAVE_TIMEOUT = \d+;/, 'const LEAVE_TIMEOUT = 1000;']]);
       await sendSignUp(page);
       await page.waitForTimeout(1600);
       const after = await page.evaluate(() => ({
@@ -576,10 +625,29 @@ async function run() {
         fallback: !!document.querySelector('#joinForm .send-fallback:not([hidden])'),
         button: !document.getElementById('joinSubmit').disabled
       }));
-      check('with no answer in time: no success claimed, and the other ways are offered', !after.success && after.fallback && after.button, JSON.stringify(after));
+      check('with no answer at all: no success claimed, and the other ways are offered', !after.success && after.fallback && after.button, JSON.stringify(after));
       check('the visitor is told it may still have arrived, and to make sure another way',
         /potvrda/.test(after.toast) && /možda je ipak stigla/i.test(after.toast) && /ispod/.test(after.toast), after.toast);
-      release();
+      await page.close();
+    }
+    {
+      // Back from FormSubmit's page, the browser may restore this page from
+      // memory as it was left, "Slanje…" on the button.
+      const page = await browser.newPage();
+      await holdSubmit(page);
+      await stubFormSubmit(page);
+      await sendSignUp(page);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await page.waitForTimeout(300);
+      const back = await page.evaluate(() => ({
+        toast: document.getElementById('toast').textContent,
+        button: !document.getElementById('joinSubmit').disabled && document.getElementById('joinSubmit').textContent,
+        fallback: !!document.querySelector('#joinForm .send-fallback:not([hidden])'),
+        leftover: document.querySelectorAll('form[data-salje]').length
+      }));
+      check('restored from memory: the button works again and the other ways are offered',
+        back.button === 'Pošalji prijavu' && back.fallback && back.leftover === 0 && /možda je ipak stigla/i.test(back.toast), JSON.stringify(back));
       await page.close();
     }
   }

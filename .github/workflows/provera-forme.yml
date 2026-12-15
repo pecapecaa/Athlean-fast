@@ -5,9 +5,9 @@
 # FormSubmit se odavde NE proverava: njegova zaštita od botova (Cloudflare)
 # ne pušta GitHub servere, ni curl ni pravi pregledač (provereno 5. dec.
 # 2026: i njegova početna strana vraća zaštitu). Posetiocima to ne smeta.
-# FormSubmit se proverava sa Markovog telefona svako jutro (provjera.html,
-# README "Jutarnja provera"), a kad zakaže kod pravog posetioca, prijava
-# ide preko rezerve (Web3Forms) održavaocu.
+# FormSubmit se proverava sa telefona (provjera.html, README "Jutarnja
+# provera") ili ručno sa računara (.github/provera-forme.js). Sa ključem u
+# script.js prijave idu prvo preko Web3Forms-a, a FormSubmit je rezerva.
 #
 # Ručno pokretanje: Actions -> Provera forme -> Run workflow. Sa pravim
 # domenom promeniti SITE ispod.

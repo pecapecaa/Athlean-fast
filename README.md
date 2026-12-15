@@ -172,10 +172,19 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 
 - Fontovi, slike i videi su na samom sajtu; jedina spoljna usluga od koje
   nešto zavisi je FormSubmit (slanje formulara).
-- Slanje čeka FormSubmit do 20 s (`SEND_TIMEOUT`), a odustaje odmah kad
-  nema interneta. FormSubmit odgovara tek pošto pošalje mejl, pa sme da
-  kasni. Ako odgovor ne stigne na vreme, posetilac vidi da je prijava možda
-  ipak stigla i da za svaki slučaj pošalje i mejlom, Viberom ili pozivom.
+- **FormSubmit dobija formu kao običnu formu, ne preko fetch-a**: pregledač
+  ode na formsubmit.co, čeka koliko god FormSubmit treba, a FormSubmit ga,
+  kad pošalje mejl, vrati na sajt (`_next`, `?poslato=prijava` ili
+  `?poslato=poruka`), gde se vidi da je poslato. Ranije je išlo preko
+  fetch-a sa granicom od 20 s: 15. 12. 2026. je izmereno da FormSubmit i na
+  CORS pre-proveru (koju fetch šalje prvo) odgovara tek posle 14–23 s, pa
+  je slanje odustajalo pre nego što mejl ode („Nije stigla potvrda“, a mejl
+  nije stizao). Obična forma nema ni pre-proveru ni CORS.
+- Dok čeka, posetilac vidi „Šaljem… do pola minuta, ne zatvaraj
+  stranicu“. Ako se vrati bez potvrde (greška kod FormSubmit-a, dugme
+  Nazad) ili posle 75 s (`LEAVE_TIMEOUT`) i dalje nema odgovora, forma je
+  opet popunjena, piše da je možda ipak stiglo i nudi isto mejlom, Viberom
+  ili pozivom. Bez interneta odustaje odmah.
 - Posetilac ne dobija automatski mejl zahvalnosti (`_autoresponse`). Sa
   njim je prijava sa iPhone-a stizala Marku, ali FormSubmit nije odgovorio
   ni za 20 s (jutarnja provera, bez tog mejla, dobija odgovor). Uz to je
@@ -222,7 +231,8 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   `https://athleanfast.com/provjera#jutro`. Stranica iz
   Safarija, kao posetilac, pošalje probnu poruku "Jutarnja provjera forme
   (automatski, nije prijava)" na adresu za prijave, istim putem kao
-  prijave (Web3Forms; bez ključa FormSubmit). Bez `#jutro` ne šalje
+  prijave (Web3Forms; bez ključa FormSubmit, ali preko fetch-a, pa kad je
+  FormSubmit spor može da javi grešku iako forma na sajtu radi). Bez `#jutro` ne šalje
   ništa; isti dan šalje samo jednom (dugme "Pošalji ipak" za ručno); bez
   interneta čeka vezu pa šalje; kad ne uspe, kaže razlog i nudi ponovni
   pokušaj. Van pretrage (robots.txt, noindex). Ako Marku jednog jutra mejl

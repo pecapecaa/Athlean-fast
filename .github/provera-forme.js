@@ -1,10 +1,11 @@
 // Dnevna provera forme, kao pravi posetilac: otvori sajt u pregledaču,
-// popuni kontakt formu i pošalji je kroz kod sajta (isti put kao prijava).
+// popuni kontakt formu i pošalji je kroz kod sajta (isti put kao prijava):
+// pregledač ode na FormSubmit, a on ga, kad pošalje mejl, vrati na sajt.
 // Probna poruka ide na adresu za prijave (Marko) sa naslovom da nije prijava.
 //
 // Pokreće se ručno sa kućnog računara: sa GitHub servera FormSubmit-ova
 // zaštita od botova je ne pušta (vidi .github/workflows/provera-forme.yml).
-// Izlaz 0 = FormSubmit je primio poruku; inače piše šta tačno ne valja.
+// Izlaz 0 = FormSubmit je primio poruku i vratio na sajt; inače piše šta tačno ne valja.
 //
 //   SITE=https://athleanfast.com/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
 //
@@ -17,9 +18,13 @@ const { chromium } = require('playwright');
 const SUBJECT = 'dnevna provera forme (automatski, nije prijava)';
 const MESSAGE = 'Ovo je automatska provera da forma na sajtu radi i da prijave stižu na ovu adresu. '
   + 'Ne treba ništa da radiš. Ako ovaj mejl jednog jutra ne stigne, javi Petru.';
-const WAIT_FOR_ANSWER = 45000;
+// FormSubmit can take half a minute; the site itself gives up after 75 s.
+const WAIT_FOR_ANSWER = 90000;
 
-// What FormSubmit's answer means, in words the maintainer acts on.
+// What FormSubmit's answer means, in words the maintainer acts on. The site
+// posts the form to FormSubmit as a normal page; on success FormSubmit sends
+// the browser back to the site, so an answer looked at here is a page of its
+// own: a notice, an error, or its protection.
 function verdict(status, contentType, body) {
   if (/cloudflare|just a moment|cf-chl/i.test(body) || status === 403) {
     return {
@@ -28,19 +33,23 @@ function verdict(status, contentType, body) {
         + 'To ne znači da forma ne radi posetiocima: pošalji jednu poruku sa sajta sa telefona i proveri da li stiže.'
     };
   }
-  let json = null;
-  try { json = JSON.parse(body); } catch (err) { /* not JSON: handled below */ }
-  if (!json) return { ok: false, why: `FormSubmit nije odgovorio kako treba (HTTP ${status}, ${contentType || 'bez tipa'}).` };
-  if (json.success === true || json.success === 'true') return { ok: true, why: 'FormSubmit je primio probnu poruku.' };
-  if (/activat/i.test(json.message || '')) {
+  if (/activat/i.test(body)) {
     return {
       ok: false,
       why: 'Adresa za prijave još nije aktivirana na FormSubmit-u: Marko treba da otvori mejl od FormSubmit-a '
         + '(pogledati i Spam/Promocije) i klikne "Activate Form". Dok to ne uradi, prijave mu ne stižu.'
     };
   }
-  return { ok: false, why: `FormSubmit je odbio poruku: ${json.message || body.slice(0, 200)}` };
+  if (status >= 400) return { ok: false, why: `FormSubmit nije odgovorio kako treba (HTTP ${status}, ${contentType || 'bez tipa'}).` };
+  const title = (body.match(/<title>([^<]*)<\/title>/i) || [])[1] || body.replace(/<[^>]+>/g, ' ').trim().slice(0, 120);
+  return { ok: false, why: `FormSubmit nije vratio posetioca na sajt, nego je pokazao svoju stranicu: "${title.trim()}".` };
 }
+
+// The thank-you on the page, if any: showToast marks it with a check mark.
+const toastOf = page => page.evaluate(() => {
+  const el = document.getElementById('toast');
+  return el && el.classList.contains('active') ? { text: el.textContent, thanks: !!el.querySelector('.toast-check') } : null;
+});
 
 async function check(page, { site, email }) {
   // The backup never fires from here (see the note at the top).
@@ -66,27 +75,32 @@ async function check(page, { site, email }) {
     if (req.url().includes('formsubmit.co/')) trail.push(`${req.method()} nije prošao: ${(req.failure() || {}).errorText || '?'}`);
   });
 
-  await page.click('#contactForm button[type="submit"]');
-  // The site always ends with a message to the visitor: thank-you or error.
-  // showToast marks the thank-you with a check mark; an error has none.
-  const toast = await page.waitForFunction(() => {
-    const el = document.getElementById('toast');
-    return el && el.classList.contains('active') ? { text: el.textContent, thanks: !!el.querySelector('.toast-check') } : false;
-  }, null, { timeout: WAIT_FOR_ANSWER }).then(h => h.jsonValue()).catch(() => null);
-  await page.waitForTimeout(300);              // let the last network events land
+  // Off to FormSubmit; the next page is the answer: the site again (sent),
+  // a FormSubmit page, or the browser's own error page. A plain click, as
+  // page.click would itself wait for FormSubmit.
+  const landed = page.waitForEvent('domcontentloaded', { timeout: WAIT_FOR_ANSWER }).then(() => true, () => false);
+  await page.evaluate(() => document.querySelector('#contactForm button[type="submit"]').click());
+  if (!(await landed)) {
+    const toast = await toastOf(page).catch(() => null);
+    return withTrail({ ok: false, why: `FormSubmit nije odgovorio ni za ${WAIT_FOR_ANSWER / 1000} s.`
+      + (toast ? ` Posetilac je video: "${toast.text.trim()}".` : '') }, trail);
+  }
+  await page.waitForTimeout(600);              // the site's own start, the last network events
 
+  if (page.url().startsWith(new URL(site).origin)) {
+    const toast = await toastOf(page).catch(() => null);
+    if (posted && toast && toast.thanks) return { ok: true, why: 'FormSubmit je primio probnu poruku i vratio posetioca na sajt.' };
+    if (!posted) return withTrail({ ok: false, why: `Poruka nije ni otišla FormSubmit-u. Posetilac je video: "${toast ? toast.text.trim() : 'ništa'}".` }, trail);
+    return withTrail({ ok: false, why: 'FormSubmit je primio poruku, ali sajt posetiocu nije pokazao potvrdu.' }, trail);
+  }
   if (posted) {
     const body = await posted.text().catch(() => '');
-    const result = verdict(posted.status(), posted.headers()['content-type'], body);
-    if (!result.ok) return withTrail(result, trail);
-    if (!toast || !toast.thanks) return withTrail({ ok: false, why: 'FormSubmit je primio poruku, ali sajt posetiocu nije pokazao potvrdu.' }, trail);
-    return result;
+    return withTrail(verdict(posted.status(), posted.headers()['content-type'], body), trail);
   }
-  if (!toast) return withTrail({ ok: false, why: `Ni FormSubmit ni sajt nisu odgovorili za ${WAIT_FOR_ANSWER / 1000} s.` }, trail);
   // FormSubmit never answered the message: is its protection stopping this
   // machine outright? One plain visit to its home page tells.
   if (await challenged(page.context())) return withTrail(verdict(403, 'text/html', 'cloudflare'), trail);
-  return withTrail({ ok: false, why: `Poruka nije stigla do FormSubmit-a. Posetilac je video: "${toast.text.trim()}".` }, trail);
+  return withTrail({ ok: false, why: 'Poruka nije stigla do FormSubmit-a: pregledač nije mogao da je pošalje.' }, trail);
 }
 
 async function challenged(context) {
