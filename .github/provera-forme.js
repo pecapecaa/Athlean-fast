@@ -18,8 +18,9 @@ const { chromium } = require('playwright');
 const SUBJECT = 'dnevna provera forme (automatski, nije prijava)';
 const MESSAGE = 'Ovo je automatska provera da forma na sajtu radi i da prijave stižu na ovu adresu. '
   + 'Ne treba ništa da radiš. Ako ovaj mejl jednog jutra ne stigne, javi Petru.';
-// FormSubmit can take half a minute; the site itself gives up after 75 s.
-const WAIT_FOR_ANSWER = 90000;
+// FormSubmit can take over a minute (65 s on 15 Dec 2026); the site itself
+// gives up after 120 s.
+const WAIT_FOR_ANSWER = 150000;
 
 // What FormSubmit's answer means, in words the maintainer acts on. The site
 // posts the form to FormSubmit as a normal page; on success FormSubmit sends

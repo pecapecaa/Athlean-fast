@@ -41,8 +41,8 @@ const MSG = {
   answerAll: { sr: 'Odgovori na sva obavezna pitanja', en: 'Please answer all the required questions' },
   sending: { sr: 'Slanje…', en: 'Sending…' },
   sendingWait: {
-    sr: 'Šaljem… ovo zna potrajati i do pola minuta. Ne zatvaraj stranicu.',
-    en: 'Sending… this can take up to half a minute. Please keep this page open.'
+    sr: 'Šaljem… ovo zna potrajati i do minut. Ne zatvaraj stranicu.',
+    en: 'Sending… this can take up to a minute. Please keep this page open.'
   },
   joinFailed: {
     sr: 'Slanje nije uspjelo. Pokušaj ponovo ili se javi telefonom.',
@@ -793,11 +793,12 @@ function answerLabel(q, value) {
 // answer even the CORS pre-check a fetch sends first, and a sign-up sent by
 // fetch gave up at 20 s, before the mail had gone out ("Nije stigla potvrda",
 // and nothing arrived). A normal submit has no pre-check and no CORS: the
-// browser waits as long as FormSubmit takes, and FormSubmit sends the visitor
-// back here (_next) with ?poslato=prijava or ?poslato=poruka, where the
-// success is shown.
+// browser waits as long as FormSubmit takes (a real sign-up that day: 65 s),
+// and FormSubmit sends the visitor back here (_next) with ?poslato=prijava or
+// ?poslato=poruka, where the success is shown. Meanwhile the button counts
+// the seconds, so a long wait does not look stuck.
 const WEB3FORMS_TIMEOUT = 12000;  // ms; Web3Forms answers at once
-const LEAVE_TIMEOUT = 75000;      // ms; still here this long after the submit: no answer
+const LEAVE_TIMEOUT = 120000;     // ms; still here this long after the submit: no answer
 const SENT_PARAM = 'poslato';
 
 // One JSON post with a time limit (Web3Forms). A plain fetch, without
@@ -881,10 +882,11 @@ function takePending() {
 
 // The message to FormSubmit as a normal form submit. `kind` comes back in the
 // address (?poslato=prijava), `keep` is what the page needs if the visitor
-// comes back without it: { payload, subject, tags, source }.
+// comes back without it: { payload, subject, tags, source }; `button` counts
+// the seconds while it waits.
 // Resolves 'otislo' once the browser leaves for FormSubmit's answer; rejects
 // as "no answer" if the page is still here after LEAVE_TIMEOUT.
-function postViaPage(fields, kind, keep) {
+function postViaPage(fields, kind, keep, button) {
   const back = new URL(location.pathname, location.origin);
   back.searchParams.set(SENT_PARAM, kind);
   savePending(Object.assign({ kind, at: Date.now() }, keep));
@@ -904,13 +906,19 @@ function postViaPage(fields, kind, keep) {
   });
   document.body.appendChild(form);
   showToast(t(MSG.sendingWait), false, LEAVE_TIMEOUT);
+  const started = Date.now();
+  const ticker = button ? setInterval(() => {
+    button.textContent = t(MSG.sending) + ' ' + Math.round((Date.now() - started) / 1000) + ' s';
+  }, 1000) : 0;
   return new Promise((resolve, reject) => {
     let timer = 0;
     const left = () => {
       clearTimeout(timer);
+      clearInterval(ticker);
       resolve('otislo');
     };
     timer = setTimeout(() => {
+      clearInterval(ticker);
       window.removeEventListener('pagehide', left);
       form.remove();
       takePending();
@@ -926,9 +934,9 @@ function postViaPage(fields, kind, keep) {
 // FormSubmit as an alarm. With no key, or for a bot caught by the trap,
 // FormSubmit alone: it drops what the trap caught, where Web3Forms would pass
 // it on. FormSubmit means leaving for its answer ('otislo').
-async function sendForm(payload, kind, keep) {
+async function sendForm(payload, kind, keep, button) {
   if (navigator.onLine === false) throw new Error('offline');
-  if (!WEB3FORMS_KEY || payload._honey) return postViaPage(payload, kind, keep);
+  if (!WEB3FORMS_KEY || payload._honey) return postViaPage(payload, kind, keep, button);
   try {
     await postJson(WEB3FORMS_URL, web3formsBody(payload), WEB3FORMS_TIMEOUT);
     return 'web3forms';
@@ -940,7 +948,7 @@ async function sendForm(payload, kind, keep) {
       _subject: '⚠ Web3Forms ne radi | ' + (payload._subject || BRAND),
       'Zašto rezerva': 'Web3Forms: ' + reason + '. Stiglo preko rezerve (FormSubmit).'
     });
-    return postViaPage(alarm, kind, keep);
+    return postViaPage(alarm, kind, keep, button);
   }
 }
 
@@ -1044,7 +1052,7 @@ async function submitJoin(e) {
   const startedAt = Date.now();
   let how = '';
   try {
-    how = await sendForm(payload, 'prijava', { payload, subject: fallbackSubject, tags, source: join.source });
+    how = await sendForm(payload, 'prijava', { payload, subject: fallbackSubject, tags, source: join.source }, submitBtn);
   } catch (err) {
     joinNotSent(err, startedAt, payload, fallbackSubject);
     submitBtn.disabled = false;
@@ -1114,7 +1122,7 @@ async function submitContact(e) {
   const startedAt = Date.now();
   let how = '';
   try {
-    how = await sendForm(payload, 'poruka', { payload, subject: fallbackSubject });
+    how = await sendForm(payload, 'poruka', { payload, subject: fallbackSubject }, btn);
   } catch (err) {
     messageNotSent(err, startedAt, payload, fallbackSubject);
     btn.disabled = false;

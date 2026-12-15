@@ -179,10 +179,12 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   fetch-a sa granicom od 20 s: 15. 12. 2026. je izmereno da FormSubmit i na
   CORS pre-proveru (koju fetch šalje prvo) odgovara tek posle 14–23 s, pa
   je slanje odustajalo pre nego što mejl ode („Nije stigla potvrda“, a mejl
-  nije stizao). Obična forma nema ni pre-proveru ni CORS.
-- Dok čeka, posetilac vidi „Šaljem… do pola minuta, ne zatvaraj
-  stranicu“. Ako se vrati bez potvrde (greška kod FormSubmit-a, dugme
-  Nazad) ili posle 75 s (`LEAVE_TIMEOUT`) i dalje nema odgovora, forma je
+  nije stizao). Obična forma nema ni pre-proveru ni CORS. Prava probna
+  prijava tog dana: FormSubmit je odgovorio posle 65 s, mejl poslat i
+  posetilac vraćen na sajt sa „Prijava je poslata“.
+- Dok čeka, posetilac vidi „Šaljem… do minut, ne zatvaraj stranicu“, a
+  dugme broji sekunde. Ako se vrati bez potvrde (greška kod FormSubmit-a,
+  dugme Nazad) ili posle 120 s (`LEAVE_TIMEOUT`) i dalje nema odgovora, forma je
   opet popunjena, piše da je možda ipak stiglo i nudi isto mejlom, Viberom
   ili pozivom. Bez interneta odustaje odmah.
 - Posetilac ne dobija automatski mejl zahvalnosti (`_autoresponse`). Sa

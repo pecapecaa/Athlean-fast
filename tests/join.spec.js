@@ -553,15 +553,16 @@ async function run() {
   }
 
   // ---- 5f. FormSubmit is slow (measured 15 Dec 2026: 14-23 s even for the
-  //          CORS pre-check), and a fetch sign-up that gave up at 20 s never
-  //          arrived. So it is a normal form submit: the page waits for
-  //          FormSubmit as long as it takes, says so, and only after 75 s with
-  //          no answer tells the visitor it may still have arrived.
+  //          CORS pre-check, 65 s for a real sign-up), and a fetch sign-up
+  //          that gave up at 20 s never arrived. So it is a normal form
+  //          submit: the page waits for FormSubmit as long as it takes, says
+  //          so, counts the seconds, and only after 120 s with no answer
+  //          tells the visitor it may still have arrived.
   {
     console.log('\n5f. A slow FormSubmit');
     const src = fs.readFileSync(path.join(__dirname, '..', 'script.js'), 'utf8');
     const wait = Number((src.match(/const LEAVE_TIMEOUT = (\d+);/) || [])[1]);
-    check('the page waits for FormSubmit well beyond its slowest measured answer', wait >= 60000, String(wait));
+    check('the page waits for FormSubmit well beyond its slowest measured answer (65 s)', wait >= 100000, String(wait));
 
     const sendSignUp = async page => {
       await page.goto(BASE + '/');
@@ -595,16 +596,18 @@ async function run() {
       await holdSubmit(page);
       const sent = await stubFormSubmit(page);
       await sendSignUp(page);
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(2300);
       const waiting = await page.evaluate(() => ({
         toast: document.getElementById('toast').textContent,
         shown: document.getElementById('toast').classList.contains('active'),
         button: document.getElementById('joinSubmit').disabled,
+        counter: document.getElementById('joinSubmit').textContent,
         held: window.__held.length,
         fetched: window.__fetched.filter(u => /formsubmit\.co/.test(u))
       }));
       check('while FormSubmit takes its time, the visitor is told to wait and keep the page open',
-        waiting.held === 1 && waiting.shown && /pola minuta/.test(waiting.toast) && /Ne zatvaraj/.test(waiting.toast) && waiting.button, JSON.stringify(waiting));
+        waiting.held === 1 && waiting.shown && /do minut/.test(waiting.toast) && /Ne zatvaraj/.test(waiting.toast) && waiting.button, JSON.stringify(waiting));
+      check('and the button counts the seconds, so a long wait does not look stuck', /^Slanje… [12] s$/.test(waiting.counter), waiting.counter);
       check('nothing is sent to FormSubmit by fetch', waiting.fetched.length === 0, JSON.stringify(waiting.fetched));
       await page.evaluate(() => window.__answer());
       await settle(page);
