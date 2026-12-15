@@ -1248,7 +1248,11 @@ function initHeroVideo() {
   };
 
   const lessMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const lessData = navigator.connection && navigator.connection.saveData;
+  // Data saver on, or a line too slow to stream the clip: the browser's own
+  // estimate (Chrome) says '3g' or worse, under about 0.7 Mbit/s, and the clip
+  // needs about 1.4. It would only stall there, and cost the visitor's data.
+  const line = navigator.connection;
+  const lessData = !!line && (line.saveData === true || /^(slow-2g|2g|3g)$/.test(line.effectiveType || ''));
   if (!video || lessMotion || lessData) return useStatic();
 
   // The static background shows straight away; the video fades over it only

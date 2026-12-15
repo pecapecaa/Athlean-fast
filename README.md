@@ -69,8 +69,10 @@ Zajedničko: `data.js` (sav sadržaj), `components.js` (kartice i kontakt),
   (1280×720) za šire ekrane. Prvi kadar svakog (`images/hero-poster.webp`,
   `images/hero-wide-poster.webp`) stoji dok se video učitava, i umesto njega
   kad ne može da se pusti (štednja baterije, manje pokreta, štednja
-  podataka). Isečeno je 23 s iz Markovog snimka (1,9–25,1 s), bez zvuka,
-  25 sličica u sekundi, oko 4 i 3 MB. Novi snimak se priprema isto:
+  podataka, ili veza sporija od oko 0,7 Mbit/s po proceni pregledača,
+  jer snimku treba oko 1,4). Isečeno je 23 s iz Markovog snimka
+  (1,9–25,1 s), bez zvuka, 25 sličica u sekundi, oko 4 i 3 MB. Novi snimak
+  se priprema isto:
 
       ffmpeg -ss POČETAK -to KRAJ -i snimak.mp4 -an -vf "fps=25,scale=720:1280" \
         -c:v libx264 -preset slower -crf 29 -movflags +faststart videos/hero.mp4
@@ -163,7 +165,8 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 - `.well-known/security.txt`: kontakt za prijavu bezbednosnog problema
   (važi do datuma u `Expires`, obnoviti pre toga).
 - HTTP zaglavlja (HSTS, zabrana ugrađivanja u tuđe stranice, nosniff,
-  keš) su u `_headers`; Cloudflare ih dodaje svakom odgovoru.
+  odvajanje od tuđih prozora (COOP), keš) su u `_headers`; Cloudflare ih
+  dodaje svakom odgovoru.
 
 ## Samostalnost (kad nešto spolja ne radi)
 

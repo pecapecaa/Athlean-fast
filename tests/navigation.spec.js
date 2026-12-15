@@ -354,6 +354,27 @@ async function run() {
       check(`${label} gets its own first frame as the still`, bg.includes(still) && loaded.some(u => u.endsWith(still)), bg);
       await page.close();
     }
+    // Data saver, or a line too slow for the clip: the still only, and not a
+    // byte of the clip asked for. A good line still gets the clip.
+    for (const [label, line, wantClip] of [
+      ['with data saver on', { saveData: true, effectiveType: '4g' }, false],
+      ['on a slow (3g) line', { saveData: false, effectiveType: '3g' }, false],
+      ['on a 2g line', { saveData: false, effectiveType: '2g' }, false],
+      ['on a good (4g) line', { saveData: false, effectiveType: '4g' }, true]
+    ]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.addInitScript(l => {
+        Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => l });
+      }, line);
+      const asked = [];
+      page.on('request', r => { if (/\/videos\//.test(r.url())) asked.push(new URL(r.url()).pathname); });
+      await page.goto(BASE + '/', { waitUntil: 'load' });
+      await page.waitForTimeout(1500);
+      const still = await page.$eval('#heroBg', el => el.classList.contains('visible') && el.style.backgroundImage.includes('hero-poster'));
+      if (wantClip) check(`${label} the hero clip is fetched`, asked.some(u => u.endsWith('/videos/hero.mp4')), JSON.stringify(asked));
+      else check(`${label} the hero shows its still and the clip is never fetched`, still && asked.length === 0, JSON.stringify({ still, asked }));
+      await page.close();
+    }
     for (const clip of ['videos/hero.mp4', 'videos/hero-wide.mp4']) {
       const page = await browser.newPage();
       const res = await page.request.head(BASE + '/' + clip);

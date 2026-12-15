@@ -183,7 +183,8 @@ async function run() {
     check('each of them is cached forever, and nothing else is', forever.length === used.size && forever.every(f => used.has(f)),
       `cached: ${forever.join(' ')} | loaded: ${[...used].join(' ')}`);
     check('security headers apply to every page', /^\/\*\n(?:\s+.+\n)*\s+X-Content-Type-Options: nosniff/m.test(headers)
-      && /Strict-Transport-Security/.test(headers) && /frame-ancestors 'none'/.test(headers));
+      && /Strict-Transport-Security/.test(headers) && /frame-ancestors 'none'/.test(headers)
+      && /Cross-Origin-Opener-Policy: same-origin/.test(headers));
   }
 
   // ---- 3d. Cloudflare's visitor statistics: Cloudflare adds its script to
