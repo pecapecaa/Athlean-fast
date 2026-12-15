@@ -172,8 +172,14 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 
 - Fontovi, slike i videi su na samom sajtu; jedina spoljna usluga od koje
   nešto zavisi je FormSubmit (slanje formulara).
-- Slanje odustaje posle 12 s (`SEND_TIMEOUT`), a i odmah kad nema
-  interneta.
+- Slanje čeka FormSubmit do 20 s (`SEND_TIMEOUT`), a odustaje odmah kad
+  nema interneta. FormSubmit odgovara tek pošto pošalje mejl Marku i mejl
+  zahvalnosti posetiocu, pa sme da kasni. Ako odgovor ne stigne na vreme,
+  posetilac vidi da prijava možda ipak jeste stigla i da sačeka mejl pre
+  ponovnog slanja.
+- Svaki neuspeh slanja se beleži u Clarity (oznaka `greska`, npr.
+  „slanje: Load failed @ 1.2 s“): razlog i koliko je trajalo, bez onoga što
+  je upisano.
 - **Rezerva i alarm:** kad FormSubmit ne primi prijavu, ista prijava ide
   preko Web3Forms-a na mejl održavaoca, sa naslovom „⚠ FormSubmit ne radi“.
   Posetilac vidi da je prijava poslata, a održavalac je prosleđuje Marku i

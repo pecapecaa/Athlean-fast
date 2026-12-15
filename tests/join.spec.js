@@ -8,6 +8,8 @@
 // Run:  ./tests/run.sh
 
 const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
 
 const BASE = process.env.BASE || 'http://localhost:8299';
 const LEVEL = 'srednji';
@@ -473,6 +475,81 @@ async function run() {
     const form = (html.match(/<form class="contact-form"[\s\S]*?<\/form>/) || [''])[0];
     check('it posts straight to FormSubmit', /action="https:\/\/formsubmit\.co\/[^"]+" method="POST"/.test(form));
     check('every field has a name it is sent under', ['Ime', 'email', '_subject', 'Poruka'].every(n => form.includes('name="' + n + '"')));
+  }
+
+  // ---- 5f. FormSubmit answers only after it has sent the mail (and the
+  //          visitor's thank-you mail), so a slow answer is normal. A sign-up
+  //          that arrives must not be reported as failed: the wait is longer
+  //          than the morning check's (provjera.js, confirmed on an iPhone),
+  //          and the send is a plain fetch, as there. With no answer at all
+  //          the visitor is told it may still have arrived.
+  {
+    console.log('\n5f. A slow FormSubmit');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'script.js'), 'utf8');
+    const wait = Number((src.match(/const SEND_TIMEOUT = (\d+);/) || [])[1]);
+    const morning = Number((fs.readFileSync(path.join(__dirname, '..', 'provjera.js'), 'utf8').match(/const CHECK_TIMEOUT = (\d+);/) || [])[1]);
+    check('the sign-up waits for FormSubmit at least as long as the morning check does', wait >= morning && morning > 0, `${wait} / ${morning}`);
+
+    // The page's own timeout made short, so the test does not wait 20 s.
+    const withTimeout = (page, ms) => page.route('**/script.js*', async route => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace(/const SEND_TIMEOUT = \d+;/, `const SEND_TIMEOUT = ${ms};`) });
+    });
+    const sendSignUp = async page => {
+      await page.goto(BASE + '/');
+      await page.click('#navJoin');
+      await fillContact(page);
+      await page.click('#joinNext');
+      await answerAll(page);
+      await page.click('#joinSubmit');
+    };
+
+    {
+      const page = await browser.newPage();
+      await page.addInitScript(() => {
+        const real = window.fetch;
+        window.__inits = [];
+        window.fetch = function (url, init) {
+          window.__inits.push({ url: String(url), keepalive: !!(init && init.keepalive) });
+          return real.apply(this, arguments);
+        };
+      });
+      await withTimeout(page, 3000);
+      await page.route('**/formsubmit.co/**', async route => {
+        await new Promise(r => setTimeout(r, 1500));
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' });
+      });
+      await sendSignUp(page);
+      await page.waitForTimeout(2500);
+      const done = await page.evaluate(() => !document.getElementById('joinSuccess').hidden);
+      check('a slow answer that comes within the wait ends on the success screen', done);
+      const inits = await page.evaluate(() => window.__inits.filter(i => /formsubmit\.co/.test(i.url)));
+      check('the sign-up is sent as a plain fetch, without keepalive', inits.length === 1 && !inits[0].keepalive, JSON.stringify(inits));
+      await page.close();
+    }
+    {
+      const page = await browser.newPage();
+      await withTimeout(page, 1000);
+      let release;
+      const held = new Promise(r => { release = r; });
+      await page.route('**/formsubmit.co/**', async route => {
+        await held;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }).catch(() => {});
+      });
+      await sendSignUp(page);
+      await page.waitForTimeout(1600);
+      const after = await page.evaluate(() => ({
+        toast: document.getElementById('toast').textContent,
+        success: !document.getElementById('joinSuccess').hidden,
+        fallback: !!document.querySelector('#joinForm .send-fallback:not([hidden])'),
+        button: !document.getElementById('joinSubmit').disabled
+      }));
+      check('with no answer in time: no success claimed, and the other ways are offered', !after.success && after.fallback && after.button, JSON.stringify(after));
+      check('the visitor is told it may still arrive, to watch for the mail before sending again',
+        /potvrda prijema/.test(after.toast) && /mejl/.test(after.toast), after.toast);
+      release();
+      await page.close();
+    }
   }
 
   // ---- 6. Switching language mid-form loses nothing.

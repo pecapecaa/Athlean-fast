@@ -38,6 +38,12 @@ const MSG = {
     sr: 'Slanje nije uspjelo. Pokušaj ponovo ili se javi telefonom.',
     en: 'Sending failed. Please try again or give us a call.'
   },
+  // FormSubmit gave no answer in time: the sign-up may well have arrived
+  // (it only answers after it has also sent the visitor's thank-you email).
+  joinUnconfirmed: {
+    sr: 'Nije stigla potvrda prijema. Ako ti za nekoliko minuta ne stigne naš mejl, pošalji ponovo ili se javi telefonom.',
+    en: 'No confirmation came back. If our email does not reach you in a few minutes, send again or give us a call.'
+  },
   messageFill: { sr: 'Popuni ime, e-mail i poruku', en: 'Please fill in your name, email and message' },
   messageSent: { sr: 'Poruka je poslata!', en: 'Message sent!' },
   messageFailed: { sr: 'Greška pri slanju poruke. Pokušaj ponovo.', en: 'The message could not be sent. Please try again.' },
@@ -762,11 +768,15 @@ function answerLabel(q, value) {
 // or the visitor is offline, the visitor must never be left on "Slanje…"
 // nor lose what they typed: the send gives up after SEND_TIMEOUT, and the
 // form then offers to send the same thing by email, Viber or a call.
-const SEND_TIMEOUT = 12000;   // ms for FormSubmit
+// FormSubmit answers only after it has sent the mail, and for a sign-up also
+// the visitor's thank-you mail, so its answer can take a while; giving up too
+// early reports a failure for a sign-up that did arrive.
+const SEND_TIMEOUT = 20000;   // ms for FormSubmit
 const BACKUP_TIMEOUT = 8000;  // ms for the backup, after that
 
-// One JSON post with a time limit. Delivered even if the visitor closes the
-// page right after tapping send (keepalive).
+// One JSON post with a time limit. A plain fetch, without keepalive: the
+// morning check (provjera.js) sends this way and is confirmed on an iPhone,
+// while a keepalive sign-up from an iPhone arrived but was reported failed.
 async function postJson(url, body, timeout) {
   const abort = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), timeout) : 0;
@@ -775,7 +785,6 @@ async function postJson(url, body, timeout) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(body),
-      keepalive: true,
       signal: abort ? abort.signal : undefined
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -784,6 +793,20 @@ async function postJson(url, body, timeout) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Why a send failed, in a few words: no answer in time, or what the browser
+// or FormSubmit said ("Load failed", "HTTP 500", "This form needs Activation").
+const timedOut = err => !!err && err.name === 'AbortError';
+const failReason = err => (timedOut(err)
+  ? 'ne odgovara ' + SEND_TIMEOUT / 1000 + ' s'
+  : String((err && err.message) || 'nepoznato').slice(0, 120));
+
+// A failed send, in Clarity: the reason and how long it took, so a failure a
+// visitor saw can be explained afterwards. No form content goes in.
+function noteSendFailure(err, startedAt) {
+  const took = Math.round((Date.now() - startedAt) / 100) / 10;
+  clTag('greska', ('slanje: ' + failReason(err) + ' @ ' + took + ' s').slice(0, 200));
 }
 
 // FormSubmit first. If it fails and a backup key is set, the same message
@@ -796,7 +819,7 @@ async function sendForm(payload) {
     return 'formsubmit';
   } catch (err) {
     if (!BACKUP_FORM_KEY || payload._honey) throw err;
-    const reason = (err && err.name === 'AbortError') ? 'ne odgovara ' + SEND_TIMEOUT / 1000 + ' s' : String(err && err.message);
+    const reason = failReason(err);
     const backup = {
       access_key: BACKUP_FORM_KEY,
       subject: '⚠ FormSubmit ne radi | ' + (payload._subject || BRAND),
@@ -904,15 +927,19 @@ async function submitJoin(e) {
 
   const joinForm = document.getElementById('joinForm');
   hideSendFallback(joinForm);
+  const startedAt = Date.now();
   try {
     await sendForm(payload);
   } catch (err) {
     // Never claim a success we cannot verify: everything typed stays in the
     // form so the person can simply press send again, or send it another way.
+    // With no answer in time it may still have arrived: the thank-you mail
+    // tells the visitor, so they are told to watch for it before resending.
     console.error('Join submission failed:', err);
+    noteSendFailure(err, startedAt);
     clKeep('prijava_neuspjesna');
     clEvent('prijava_neuspjesna');
-    showToast(t(MSG.joinFailed), false);
+    showToast(t(timedOut(err) ? MSG.joinUnconfirmed : MSG.joinFailed), false);
     showSendFallback(joinForm, BRAND + ' | Prijava | ' + d.name, payload);
     submitBtn.disabled = false;
     submitBtn.textContent = originalText;
@@ -958,6 +985,7 @@ async function submitContact(e) {
     'Ime': name, 'Email': email, 'Naslov': subject, 'Poruka': message
   };
   hideSendFallback(form);
+  const startedAt = Date.now();
   try {
     await sendForm(payload);
     clEvent('poruka_poslata');
@@ -965,6 +993,7 @@ async function submitContact(e) {
     form.reset();
   } catch (err) {
     console.error('Contact submission failed:', err);
+    noteSendFailure(err, startedAt);
     clEvent('poruka_neuspjesna');
     showToast(t(MSG.messageFailed), false);
     showSendFallback(form, BRAND + ' | ' + subject, payload);
@@ -1016,7 +1045,8 @@ function showToast(msg, success = true) {
   toast.appendChild(document.createTextNode(msg));
   toast.classList.add('active');
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => toast.classList.remove('active'), 3200);
+  // Long enough to read: about 15 characters a second, never under 3.2 s.
+  showToast._timer = setTimeout(() => toast.classList.remove('active'), Math.max(3200, msg.length * 65));
 }
 
 // ===== Motion =====

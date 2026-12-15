@@ -162,6 +162,8 @@ async function run() {
     const ev = await events(page);
     check('prijava_neuspjesna fires', ev.includes('prijava_neuspjesna'));
     check('prijava_poslata does not', !ev.includes('prijava_poslata'));
+    const why = (await tags(page)).greska || '';
+    check('the reason is noted, with how long it took, and nothing typed', /^slanje: HTTP 500 @ \d+(\.\d)? s$/.test(why), why);
     check('the recording is kept', (await upgrades(page)).includes('prijava_neuspjesna'));
     await page.close();
   }
