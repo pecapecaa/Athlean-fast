@@ -29,7 +29,22 @@ async function stubClarity(page) {
   await page.route('**clarity.ms/**', route => route.abort());
 }
 
+// The page's own script.js, as a test needs it. The Web3Forms key is always
+// pinned (empty unless a test sets one), so no test depends on the real key or
+// sends through it, even when run against the live site.
+const KEY_RE = /const WEB3FORMS_KEY = '[^']*';/;
+async function patchScript(page, edits = []) {
+  await page.route('**/script.js*', async route => {
+    const res = await route.fetch();
+    let body = (await res.text()).replace(KEY_RE, "const WEB3FORMS_KEY = '';");
+    for (const [from, to] of edits) body = body.replace(from, to);
+    await route.fulfill({ response: res, body });
+  });
+}
+
 async function stubFormSubmit(page, ok = true) {
+  await patchScript(page);
+  await page.route('**/api.web3forms.com/**', route => route.abort('blockedbyclient'));
   await page.route('**/formsubmit.co/**', route => route.fulfill(ok
     ? { status: 200, contentType: 'application/json', body: '{"success":"true"}' }
     : { status: 500, contentType: 'application/json', body: '{"success":"false"}' }));

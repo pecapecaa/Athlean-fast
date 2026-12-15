@@ -8,8 +8,10 @@
 //
 //   SITE=https://athleanfast.com/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
 //
-// Rezervni servis (Web3Forms) se ovde nikad ne poziva: provera meri samo
-// FormSubmit, i ne sme da šalje održavaocu "FormSubmit ne radi" zbog sebe.
+// Meri rezervni put (FormSubmit): Web3Forms, glavni put sajta, ovde je
+// blokiran, pa sajt šalje preko FormSubmit-a (sa ključem u script.js naslov
+// tada počinje sa "⚠ Web3Forms ne radi"). Glavni put meri jutarnja
+// provera sa Markovog telefona (provjera.js).
 const { chromium } = require('playwright');
 
 const SUBJECT = 'dnevna provera forme (automatski, nije prijava)';

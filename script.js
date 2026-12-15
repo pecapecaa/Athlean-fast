@@ -1,18 +1,22 @@
 // ===== AthLean Fast: homepage =====
 
-// Mail na koji stižu prijave i poruke. FormSubmit pri prvoj prijavi šalje
-// jednokratni link za potvrdu na tu adresu: dok se ne klikne, ništa ne stiže.
+// Mail na koji stižu prijave i poruke.
 const RECIPIENT_EMAIL = 'markosima14@gmail.com';
-const FORMSUBMIT_ENDPOINT = 'https://formsubmit.co/ajax/' + RECIPIENT_EMAIL;
 
-// Rezerva i alarm: ako FormSubmit ne primi prijavu (greška, ne odgovara, nije
-// aktiviran), ista prijava ide preko Web3Forms-a (web3forms.com, besplatno),
-// na mejl za koji je ključ napravljen, sa naslovom koji počinje sa „⚠“: tako
-// prijava stiže, a održavalac odmah zna da FormSubmit ne radi. Ključ je javni
-// po prirodi (pravi ga Web3Forms za upotrebu u pregledaču). Prazno: nema
-// rezerve, posetiocu se nudi slanje mejlom, Viberom ili pozivom.
-const BACKUP_FORM_URL = 'https://api.web3forms.com/submit';
-const BACKUP_FORM_KEY = '';
+// Glavni put: Web3Forms (web3forms.com, besplatno). Ključ se pravi na
+// web3forms.com za RECIPIENT_EMAIL i stiže na taj mejl; poruke idu na taj
+// mejl. Ključ je javni po prirodi (Web3Forms ga pravi za upotrebu u
+// pregledaču). Isti ključ je i u provjera.js. Prazno: sve ide preko
+// FormSubmit-a.
+const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
+const WEB3FORMS_KEY = '';
+
+// Rezerva i alarm: ako Web3Forms ne primi prijavu (greška, ne odgovara), ista
+// prijava ide preko FormSubmit-a na isti mejl, sa naslovom koji počinje sa
+// „⚠ Web3Forms ne radi“: prijava stiže, a odmah se vidi da glavni put ne
+// radi. FormSubmit pri prvoj poruci sa novog sajta šalje link za potvrdu
+// („Activate Form“) na taj mejl: dok se ne klikne, preko njega ništa ne stiže.
+const FORMSUBMIT_ENDPOINT = 'https://formsubmit.co/ajax/' + RECIPIENT_EMAIL;
 
 const LANG_KEY = 'afLang';
 let currentLang = 'sr';
@@ -764,19 +768,19 @@ function answerLabel(q, value) {
 }
 
 // ===== Sending =====
-// FormSubmit is the one outside service the site needs. If it is slow, down
-// or the visitor is offline, the visitor must never be left on "Slanje…"
-// nor lose what they typed: the send gives up after SEND_TIMEOUT, and the
-// form then offers to send the same thing by email, Viber or a call.
-// FormSubmit answers only after it has sent the mail, so its answer can take
-// a while; giving up too early reports a failure for a sign-up that did
-// arrive.
-const SEND_TIMEOUT = 20000;   // ms for FormSubmit
-const BACKUP_TIMEOUT = 8000;  // ms for the backup, after that
+// If the outside service is slow, down or the visitor is offline, the
+// visitor must never be left on "Slanje…" nor lose what they typed: each
+// send has a time limit, and the form then offers to send the same thing by
+// email, Viber or a call.
+// Web3Forms answers at once. FormSubmit answers only after it has sent the
+// mail, so its answer can take a while; giving up too early reports a
+// failure for a message that did arrive.
+const WEB3FORMS_TIMEOUT = 12000;  // ms
+const SEND_TIMEOUT = 20000;       // ms for FormSubmit
 
-// One JSON post with a time limit. A plain fetch, without keepalive: the
-// morning check (provjera.js) sends this way and is confirmed on an iPhone,
-// while a keepalive sign-up from an iPhone arrived but was reported failed.
+// One JSON post with a time limit. A plain fetch, without keepalive: a
+// keepalive sign-up from an iPhone arrived but was reported as failed.
+// What went wrong is kept in the error's message, for Clarity.
 async function postJson(url, body, timeout) {
   const abort = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), timeout) : 0;
@@ -787,20 +791,27 @@ async function postJson(url, body, timeout) {
       body: JSON.stringify(body),
       signal: abort ? abort.signal : undefined
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data.success !== 'true' && data.success !== true) throw new Error(String(data.message || 'odbijeno').slice(0, 120));
+    let data = null;
+    try { data = await res.json(); } catch (err) { /* not JSON: judged by the status */ }
+    const said = data && data.message ? String(data.message).slice(0, 100) : '';
+    if (!res.ok) throw new Error('HTTP ' + res.status + (said ? ': ' + said : ''));
+    if (!data || (data.success !== 'true' && data.success !== true)) throw new Error(said || 'odbijeno');
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      const late = new Error('ne odgovara ' + timeout / 1000 + ' s');
+      late.name = 'AbortError';
+      throw late;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
 }
 
 // Why a send failed, in a few words: no answer in time, or what the browser
-// or FormSubmit said ("Load failed", "HTTP 500", "This form needs Activation").
+// or the service said ("Load failed", "HTTP 500", "This form needs Activation").
 const timedOut = err => !!err && err.name === 'AbortError';
-const failReason = err => (timedOut(err)
-  ? 'ne odgovara ' + SEND_TIMEOUT / 1000 + ' s'
-  : String((err && err.message) || 'nepoznato').slice(0, 120));
+const failReason = err => String((err && err.message) || 'nepoznato').slice(0, 120);
 
 // A failed send, in Clarity: the reason and how long it took, so a failure a
 // visitor saw can be explained afterwards. No form content goes in.
@@ -809,28 +820,37 @@ function noteSendFailure(err, startedAt) {
   clTag('greska', ('slanje: ' + failReason(err) + ' @ ' + took + ' s').slice(0, 200));
 }
 
-// FormSubmit first. If it fails and a backup key is set, the same message
-// goes through Web3Forms as an alarm; only if both fail does the send fail.
-// A bot caught by the trap never reaches the backup.
+// The same message as Web3Forms takes it: its key, subject and reply-to, then
+// the visible fields (FormSubmit's own _fields left out).
+function web3formsBody(payload) {
+  const body = { access_key: WEB3FORMS_KEY, subject: payload._subject || BRAND, from_name: BRAND };
+  if (payload._replyto) body.replyto = payload._replyto;
+  Object.keys(payload).filter(key => key.charAt(0) !== '_').forEach(key => { body[key] = payload[key]; });
+  return body;
+}
+
+// Web3Forms first. If it fails, the same message goes through FormSubmit as
+// an alarm; only if both fail does the send fail. With no key, or for a bot
+// caught by the trap, FormSubmit alone: it drops what the trap caught, where
+// Web3Forms would pass it on.
 async function sendForm(payload) {
   if (navigator.onLine === false) throw new Error('offline');
-  try {
+  if (!WEB3FORMS_KEY || payload._honey) {
     await postJson(FORMSUBMIT_ENDPOINT, payload, SEND_TIMEOUT);
     return 'formsubmit';
+  }
+  try {
+    await postJson(WEB3FORMS_URL, web3formsBody(payload), WEB3FORMS_TIMEOUT);
+    return 'web3forms';
   } catch (err) {
-    if (!BACKUP_FORM_KEY || payload._honey) throw err;
     const reason = failReason(err);
-    const backup = {
-      access_key: BACKUP_FORM_KEY,
-      subject: '⚠ FormSubmit ne radi | ' + (payload._subject || BRAND),
-      from_name: BRAND + ' (rezerva)',
-      'Zašto rezerva': 'FormSubmit: ' + reason + '. Prijava NIJE stigla na ' + RECIPIENT_EMAIL + ', prosledi je.'
-    };
-    if (payload._replyto) backup.replyto = payload._replyto;
-    Object.keys(payload).filter(key => key.charAt(0) !== '_').forEach(key => { backup[key] = payload[key]; });
-    await postJson(BACKUP_FORM_URL, backup, BACKUP_TIMEOUT);
-    clTag('greska', ('FormSubmit: ' + reason).slice(0, 200));
-    clEvent('formsubmit_pao');
+    const alarm = Object.assign({}, payload, {
+      _subject: '⚠ Web3Forms ne radi | ' + (payload._subject || BRAND),
+      'Zašto rezerva': 'Web3Forms: ' + reason + '. Stiglo preko rezerve (FormSubmit).'
+    });
+    await postJson(FORMSUBMIT_ENDPOINT, alarm, SEND_TIMEOUT);
+    clTag('greska', ('Web3Forms: ' + reason).slice(0, 200));
+    clEvent('web3forms_pao');
     return 'rezerva';
   }
 }

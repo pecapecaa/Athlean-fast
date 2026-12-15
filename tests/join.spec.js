@@ -30,9 +30,25 @@ const checked = (page, q) => page.evaluate(id => {
   return els.length ? els.join(',') : null;
 }, q);
 
+// The page's own script.js, as a test needs it. The Web3Forms key is always
+// pinned (empty unless a test sets one), so no test depends on the real key or
+// sends through it, even when run against the live site.
+const KEY_RE = /const WEB3FORMS_KEY = '[^']*';/;
+async function patchScript(page, edits = []) {
+  await page.route('**/script.js*', async route => {
+    const res = await route.fetch();
+    let body = (await res.text()).replace(KEY_RE, "const WEB3FORMS_KEY = '';");
+    for (const [from, to] of edits) body = body.replace(from, to);
+    await route.fulfill({ response: res, body });
+  });
+}
+
 // Records what would have been sent, and answers like FormSubmit does.
+// Web3Forms is never reached unless a test stubs it itself.
 async function stubFormSubmit(page, ok = true) {
   const sent = [];
+  await patchScript(page);
+  await page.route('**/api.web3forms.com/**', route => route.abort('blockedbyclient'));
   await page.route('**/formsubmit.co/**', async route => {
     sent.push(JSON.parse(route.request().postData() || '{}'));
     await route.fulfill(ok
@@ -235,6 +251,7 @@ async function run() {
     ]) {
       const ctx = await browser.newContext();
       const page = await ctx.newPage();
+      await patchScript(page);
       await page.goto(BASE + '/');
       await page.click('#navJoin');
       await fillContact(page);
@@ -317,15 +334,12 @@ async function run() {
     await page.close();
   }
 
-  // ---- 5a. With a backup key: FormSubmit down -> the backup delivers it,
-  //          marked as an alarm; both down -> the other ways are offered.
+  // ---- 5a. With the Web3Forms key: Web3Forms takes it; Web3Forms down ->
+  //          FormSubmit delivers it, marked as an alarm; both down -> the
+  //          other ways are offered; a bot never reaches Web3Forms.
   {
-    console.log('\n5a. Backup service and alarm');
-    const withKey = async page => page.route('**/script.js*', async route => {
-      const res = await route.fetch();
-      const body = (await res.text()).replace("const BACKUP_FORM_KEY = '';", "const BACKUP_FORM_KEY = 'test-kljuc';");
-      await route.fulfill({ response: res, body });
-    });
+    console.log('\n5a. Web3Forms first, FormSubmit as the alarm backup');
+    const withKey = page => patchScript(page, [[KEY_RE, "const WEB3FORMS_KEY = 'test-kljuc';"]]);
     const fillAndSend = async page => {
       await page.goto(BASE + '/');
       await page.click('#navJoin');
@@ -339,45 +353,68 @@ async function run() {
       success: !document.getElementById('joinSuccess').hidden,
       fallback: !!document.querySelector('#joinForm .send-fallback:not([hidden])')
     }));
+    // Registered after stubFormSubmit, so these answer for Web3Forms.
+    const web3forms = async (page, ok) => {
+      const got = [];
+      await page.route('**/api.web3forms.com/**', async route => {
+        got.push(JSON.parse(route.request().postData() || '{}'));
+        if (!ok) return route.abort('connectionfailed');
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"message":"Email sent successfully!"}' });
+      });
+      return got;
+    };
 
-    // FormSubmit fails, the backup takes it
+    // Web3Forms takes it
     {
       const page = await browser.newPage();
+      const formsubmit = await stubFormSubmit(page);
       await withKey(page);
-      await stubFormSubmit(page, false);
-      const backup = [];
-      await page.route('**/api.web3forms.com/**', async route => {
-        backup.push(JSON.parse(route.request().postData() || '{}'));
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' });
-      });
+      const got = await web3forms(page, true);
       await fillAndSend(page);
       const st = await state(page);
-      check('FormSubmit down: the visitor still sees the sign-up sent', st.success && !st.fallback, JSON.stringify(st));
-      const b = backup[0] || {};
-      check('the backup gets it as an alarm, with every answer', backup.length === 1 && b.access_key === 'test-kljuc'
-        && /^⚠ FormSubmit ne radi/.test(b.subject) && b['Ime i prezime'] === 'Test Klijent'
-        && b['Koji su ti ciljevi?'] === 'Izdefinisati tijelo, Očuvati zdravlje' && /NIJE stigla/.test(b['Zašto rezerva'])
-        && b.replyto === 'test@example.com' && !('_honey' in b), JSON.stringify(b).slice(0, 300));
+      check('Web3Forms takes the sign-up: the visitor sees it sent', st.success && !st.fallback, JSON.stringify(st));
+      const b = got[0] || {};
+      check('with the key, the subject, reply-to and every answer, and none of FormSubmit\'s own fields',
+        got.length === 1 && b.access_key === 'test-kljuc' && /Nova prijava \| Test Klijent/.test(b.subject) && !/⚠/.test(b.subject)
+        && b.replyto === 'test@example.com' && b['Ime i prezime'] === 'Test Klijent'
+        && b['Koji su ti ciljevi?'] === 'Izdefinisati tijelo, Očuvati zdravlje'
+        && !Object.keys(b).some(k => k.charAt(0) === '_'), JSON.stringify(b).slice(0, 300));
+      check('and FormSubmit is not used', formsubmit.length === 0, `${formsubmit.length} sent`);
+      await page.close();
+    }
+    // Web3Forms down, FormSubmit takes it as an alarm
+    {
+      const page = await browser.newPage();
+      const formsubmit = await stubFormSubmit(page);
+      await withKey(page);
+      await web3forms(page, false);
+      await fillAndSend(page);
+      const st = await state(page);
+      check('Web3Forms down: the visitor still sees the sign-up sent', st.success && !st.fallback, JSON.stringify(st));
+      const m = formsubmit[0] || {};
+      check('FormSubmit gets it as an alarm, with every answer', formsubmit.length === 1
+        && /^⚠ Web3Forms ne radi \| .*Nova prijava/.test(m._subject) && /Web3Forms/.test(m['Zašto rezerva'] || '')
+        && m['Ime i prezime'] === 'Test Klijent' && m['Koji su ti ciljevi?'] === 'Izdefinisati tijelo, Očuvati zdravlje'
+        && m._replyto === 'test@example.com', JSON.stringify(m).slice(0, 300));
       await page.close();
     }
     // Both down
     {
       const page = await browser.newPage();
-      await withKey(page);
       await stubFormSubmit(page, false);
-      await page.route('**/api.web3forms.com/**', r => r.abort('connectionfailed'));
+      await withKey(page);
+      await web3forms(page, false);
       await fillAndSend(page);
       const st = await state(page);
       check('both down: no false success, the other ways are offered', !st.success && st.fallback, JSON.stringify(st));
       await page.close();
     }
-    // A bot never reaches the backup
+    // A bot never reaches Web3Forms (which would pass it on); FormSubmit drops it
     {
       const page = await browser.newPage();
+      const formsubmit = await stubFormSubmit(page);
       await withKey(page);
-      await stubFormSubmit(page, false);
-      let reached = 0;
-      await page.route('**/api.web3forms.com/**', r => { reached++; return r.fulfill({ status: 200, body: '{"success":true}' }); });
+      const got = await web3forms(page, true);
       await page.goto(BASE + '/');
       await page.evaluate(() => { document.querySelectorAll('input[name="_honey"]').forEach(i => { i.value = 'spam'; }); });
       await page.click('#navJoin');
@@ -386,7 +423,8 @@ async function run() {
       await answerAll(page);
       await page.click('#joinSubmit');
       await page.waitForTimeout(600);
-      check('a bot caught by the trap never reaches the backup', reached === 0);
+      check('a bot caught by the trap never reaches Web3Forms, and goes to FormSubmit flagged',
+        got.length === 0 && formsubmit.length === 1 && formsubmit[0]._honey === 'spam', `${got.length} / ${formsubmit.length}`);
       await page.close();
     }
   }
@@ -445,13 +483,10 @@ async function run() {
     console.log('\n5d. Sign-up survives a broken section');
     const page = await browser.newPage();
     const sent = await stubFormSubmit(page);
-    await page.route('**/script.js*', async route => {
-      const res = await route.fetch();
-      const body = (await res.text())
-        .replace('function fillMarquee() {', 'function fillMarquee() { throw new Error("test: traka"); ')
-        .replace('function renderTransformations() {', 'function renderTransformations() { throw new Error("test: transformacije"); ');
-      await route.fulfill({ response: res, body });
-    });
+    await patchScript(page, [
+      ['function fillMarquee() {', 'function fillMarquee() { throw new Error("test: traka"); '],
+      ['function renderTransformations() {', 'function renderTransformations() { throw new Error("test: transformacije"); ']
+    ]);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE + '/');
@@ -491,10 +526,7 @@ async function run() {
     check('the sign-up waits for FormSubmit at least as long as the morning check does', wait >= morning && morning > 0, `${wait} / ${morning}`);
 
     // The page's own timeout made short, so the test does not wait 20 s.
-    const withTimeout = (page, ms) => page.route('**/script.js*', async route => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, body: (await res.text()).replace(/const SEND_TIMEOUT = \d+;/, `const SEND_TIMEOUT = ${ms};`) });
-    });
+    const withTimeout = (page, ms) => patchScript(page, [[/const SEND_TIMEOUT = \d+;/, `const SEND_TIMEOUT = ${ms};`]]);
     const sendSignUp = async page => {
       await page.goto(BASE + '/');
       await page.click('#navJoin');

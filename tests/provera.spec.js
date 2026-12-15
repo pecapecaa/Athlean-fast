@@ -49,10 +49,11 @@ const CASES = [
       if (c.abort) return route.abort('failed');
       return route.fulfill({ status: c.status, contentType: c.type, body: c.body });
     });
-    // As once the backup key is set: the check must still never reach it
+    // As on the live site, with the Web3Forms key set: the check blocks
+    // Web3Forms, so it measures the FormSubmit way, and must never reach it.
     await page.route(/\/script\.js/, async route => {
       const res = await route.fetch();
-      const code = (await res.text()).replace("BACKUP_FORM_KEY = ''", "BACKUP_FORM_KEY = 'test-key'");
+      const code = (await res.text()).replace(/const WEB3FORMS_KEY = '[^']*';/, "const WEB3FORMS_KEY = 'test-key';");
       await route.fulfill({ response: res, body: code });
     });
     // Registered before the check's own block, so it answers only if that block is gone
@@ -68,7 +69,7 @@ const CASES = [
       expect('the test message says it is not a sign-up, and goes through the site\'s own code',
         sent.length === 1 && /nije prijava/.test(m._subject) && m._replyto === 'provera@example.com' && !m._honey, JSON.stringify(m));
     }
-    expect(`  ...and the backup service is never called (${c.name.split(':')[0]})`, backup === 0, `${backup} calls`);
+    expect(`  ...and Web3Forms is never reached from the check (${c.name.split(':')[0]})`, backup === 0, `${backup} calls`);
     await context.close();
   }
 
@@ -80,20 +81,33 @@ const CASES = [
   const siteEmail = fs.readFileSync(path.join(root, 'script.js'), 'utf8').match(/RECIPIENT_EMAIL = '([^']+)'/)[1];
   const pageEndpoint = fs.readFileSync(path.join(root, 'provjera.js'), 'utf8').match(/CHECK_ENDPOINT = '([^']+)'/)[1];
   expect('it sends to the same address as the site\'s forms', pageEndpoint === 'https://formsubmit.co/ajax/' + siteEmail, pageEndpoint);
+  const siteKey = fs.readFileSync(path.join(root, 'script.js'), 'utf8').match(/const WEB3FORMS_KEY = '([^']*)';/)[1];
+  const pageKey = fs.readFileSync(path.join(root, 'provjera.js'), 'utf8').match(/const CHECK_KEY = '([^']*)';/)[1];
+  expect('it uses the same Web3Forms key as the site\'s forms, so it checks the same way', siteKey === pageKey, `${siteKey} / ${pageKey}`);
   expect('search engines stay out (robots.txt and noindex)',
     /Disallow: \S*\/provjera\b/.test(fs.readFileSync(path.join(root, 'robots.txt'), 'utf8'))
     && /<meta name="robots" content="noindex/.test(fs.readFileSync(path.join(root, 'provjera.html'), 'utf8')));
 
-  async function morningPage(answers, { offline = false } = {}) {
+  // The page's key pinned (empty: FormSubmit, unless a test gives one), so
+  // no test depends on the real key or sends through it, even against the
+  // live site. Both services answer from the same list.
+  async function morningPage(answers, { offline = false, key = '' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const sent = [];
     const errors = [];
     let i = 0;
-    await context.route('**/formsubmit.co/**', route => {
-      sent.push(JSON.parse(route.request().postData() || '{}'));
+    await context.route(/\/provjera\.js/, async route => {
+      const res = await route.fetch();
+      const code = (await res.text()).replace(/const CHECK_KEY = '[^']*';/, `const CHECK_KEY = '${key}';`);
+      await route.fulfill({ response: res, body: code });
+    });
+    const answer = route => {
+      sent.push(Object.assign({ to: new URL(route.request().url()).host }, JSON.parse(route.request().postData() || '{}')));
       const a = answers[Math.min(i++, answers.length - 1)];
       return route.fulfill({ status: a.status || 200, contentType: 'application/json', body: a.body });
-    });
+    };
+    await context.route('**/formsubmit.co/**', answer);
+    await context.route('**/api.web3forms.com/**', answer);
     if (offline) {
       await context.addInitScript(() => {
         let on = false;
@@ -154,6 +168,24 @@ const CASES = [
     await m.page.goto(BASE + '/provjera#jutro');
     const st = await m.settle();
     expect('address not activated: says to click "Activate Form"', st.state === 'error' && /Activate Form/.test(st.detail), JSON.stringify(st));
+    await m.context.close();
+  }
+  {
+    // With the Web3Forms key, as on the live site: the same way as sign-ups.
+    const m = await morningPage([{ body: '{"success":true,"message":"Email sent successfully!"}' }], { key: 'test-key' });
+    await m.page.goto(BASE + '/provjera#jutro');
+    const st = await m.settle();
+    const msg = m.sent[0] || {};
+    expect('with the key it goes through Web3Forms, with the key and a "not a sign-up" subject, and shows "Poslato"',
+      m.sent.length === 1 && msg.to === 'api.web3forms.com' && msg.access_key === 'test-key' && /nije prijava/.test(msg.subject)
+      && st.state === 'ok', JSON.stringify({ st, msg }));
+    await m.context.close();
+  }
+  {
+    const m = await morningPage([{ status: 500, body: '{"success":false,"message":"Invalid access key"}' }], { key: 'test-key' });
+    await m.page.goto(BASE + '/provjera#jutro');
+    const st = await m.settle();
+    expect('Web3Forms refuses: names Web3Forms and what it said', st.state === 'error' && /Web3Forms: Invalid access key/.test(st.detail), JSON.stringify(st));
     await m.context.close();
   }
   {

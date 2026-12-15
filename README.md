@@ -184,12 +184,17 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 - Svaki neuspeh slanja se beleži u Clarity (oznaka `greska`, npr.
   „slanje: Load failed @ 1.2 s“): razlog i koliko je trajalo, bez onoga što
   je upisano.
-- **Rezerva i alarm:** kad FormSubmit ne primi prijavu, ista prijava ide
-  preko Web3Forms-a na mejl održavaoca, sa naslovom „⚠ FormSubmit ne radi“.
-  Posetilac vidi da je prijava poslata, a održavalac je prosleđuje Marku i
-  zna da treba reagovati. Uključuje se upisom ključa u `BACKUP_FORM_KEY`
-  (`script.js`): na web3forms.com se upiše mejl održavaoca, ključ stiže
-  mejlom. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
+- **Glavni put: Web3Forms.** Prijave i poruke idu preko Web3Forms-a
+  (web3forms.com, besplatno, odgovara odmah) na Markov mejl. Ključ je u
+  `WEB3FORMS_KEY` (`script.js`) i isti u `CHECK_KEY` (`provjera.js`; test
+  pazi da su isti). Ključ se pravi na web3forms.com za Markov mejl i stiže
+  na taj mejl; javni je po prirodi, pa sme da stoji u kodu. Bez ključa sve
+  ide preko FormSubmit-a.
+- **Rezerva i alarm:** kad Web3Forms ne primi prijavu, ista prijava ide
+  preko FormSubmit-a na isti mejl, sa naslovom „⚠ Web3Forms ne radi“:
+  posetilac vidi da je prijava poslata, a odmah se vidi da glavni put ne
+  radi. Bot uhvaćen u zamku (`_honey`) ide samo na FormSubmit, koji ga
+  odbacuje. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
 - **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub ujutru
   i uveče proveri da je sajt dostupan i da ima obe forme. Ako nešto ne
@@ -201,7 +206,9 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   botova (Cloudflare) ne pušta GitHub servere, ni curl ni pravi pregledač
   (provereno 5. 12. 2026). Posetiocima to ne smeta. Provera sa kućnog
   računara (Node + Playwright), šalje Marku probnu poruku sa naslovom da
-  nije prijava, a u slučaju greške kaže tačan razlog:
+  nije prijava, a u slučaju greške kaže tačan razlog. Proverava rezervni
+  put (FormSubmit): Web3Forms tu namerno blokira, pa naslov tada počinje
+  sa „⚠ Web3Forms ne radi“:
 
   ```
   SITE=https://athleanfast.com/ FORM_EMAIL=markosima14@gmail.com node .github/provera-forme.js
@@ -214,12 +221,12 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   Day, Daily, Run Immediately, akcija Open URLs) svako jutro otvori
   `https://athleanfast.com/provjera#jutro`. Stranica iz
   Safarija, kao posetilac, pošalje probnu poruku "Jutarnja provjera forme
-  (automatski, nije prijava)" na adresu za prijave. Bez `#jutro` ne šalje
+  (automatski, nije prijava)" na adresu za prijave, istim putem kao
+  prijave (Web3Forms; bez ključa FormSubmit). Bez `#jutro` ne šalje
   ništa; isti dan šalje samo jednom (dugme "Pošalji ipak" za ručno); bez
   interneta čeka vezu pa šalje; kad ne uspe, kaže razlog i nudi ponovni
   pokušaj. Van pretrage (robots.txt, noindex). Ako Marku jednog jutra mejl
-  ne stigne ili vidi "Nije poslato", javlja održavaocu. Kad FormSubmit zakaže kod pravog posetioca, prijava ide
-  preko rezerve (Web3Forms, kad se upiše ključ) održavaocu.
+  ne stigne ili vidi "Nije poslato", javlja održavaocu.
 - Clarity je opcion: kad ga blokira adblocker ili ne radi, sajt radi isto.
 - Video nivoa koji ne može da se učita ostavlja naslovnu sliku sa
   porukom, a dugme pokušava ponovo. Fotografije transformacija se traže još
