@@ -101,7 +101,121 @@ async function send() {
   }
 }
 
+// ===== Dijagnostika (provjera#dijagnoza) =====
+// Za održavaoca, kad prijave sa sajta ne prolaze: pošalje FormSubmit-u tri
+// probne poruke (Marku stižu kao "DIJAGNOSTIKA, nije prijava") i za svaku
+// ispiše šta se tačno desilo: posle koliko sekundi je stigao odgovor, status
+// i šta je FormSubmit rekao. Čeka do DIAG_TIMEOUT po poruci, jednu po jednu.
+//   1. kratka poruka, JSON (kao jutarnja provera)
+//   2. poruka kao prijava sa sajta, JSON (isti put kao prijava)
+//   3. ista poruka kao obična forma (bez CORS predprovere)
+// Ništa ne šalje dok se ne pritisne "Pokreni".
+const DIAG_HASH = '#dijagnoza';
+const DIAG_TIMEOUT = 75000;
+
+const since = t0 => ((performance.now() - t0) / 1000).toFixed(1);
+
+function diagSignUp(n) {
+  const stamp = today() + ' ' + clock();
+  return {
+    _subject: 'AthLean Fast | DIJAGNOSTIKA ' + n + ' (automatski, nije prijava) | ' + stamp,
+    _template: 'table',
+    _captcha: 'false',
+    _honey: '',
+    _replyto: 'markosima14@gmail.com',
+    'Datum i vrijeme': stamp,
+    'Ime i prezime': 'Dijagnostika ' + n,
+    'Email': 'markosima14@gmail.com',
+    'Telefon': '-',
+    'Koji su ti ciljevi?': 'Proba (nije prijava)',
+    'Povrede, zdravstvena ograničenja ili napomene': 'Proba sa slovima č ć ž š đ'
+  };
+}
+
+const DIAG_TESTS = [
+  {
+    label: '1. kratka (JSON)',
+    init: () => ({
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: 'AthLean Fast | DIJAGNOSTIKA 1 (automatski, nije prijava) | ' + today() + ' ' + clock(),
+        _template: 'table',
+        _captcha: 'false',
+        'Poruka': 'Dijagnostika forme, nije prijava.'
+      })
+    })
+  },
+  {
+    label: '2. kao prijava (JSON)',
+    init: () => ({
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(diagSignUp(2))
+    })
+  },
+  {
+    label: '3. kao prijava (obična forma)',
+    init: () => ({
+      headers: { 'Accept': 'application/json' },
+      body: new URLSearchParams(diagSignUp(3))
+    })
+  }
+];
+
+async function diagOne(test, onTick) {
+  const t0 = performance.now();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), DIAG_TIMEOUT);
+  const tick = setInterval(() => onTick('čeka… ' + since(t0) + ' s'), 500);
+  try {
+    const res = await fetch(CHECK_ENDPOINT, Object.assign({ method: 'POST', signal: abort.signal }, test.init()));
+    const at = since(t0);
+    const text = (await res.text()).replace(/\s+/g, ' ').trim();
+    return 'HTTP ' + res.status + ' posle ' + at + ' s (' + (res.headers.get('content-type') || 'bez tipa').split(';')[0]
+      + '): ' + (text.slice(0, 220) || '(prazno)');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return 'BEZ ODGOVORA ni posle ' + DIAG_TIMEOUT / 1000 + ' s';
+    return 'GREŠKA posle ' + since(t0) + ' s: ' + (err && err.name) + ': ' + (err && err.message);
+  } finally {
+    clearTimeout(timer);
+    clearInterval(tick);
+  }
+}
+
+let diagRunning = false;
+async function runDiag() {
+  if (diagRunning) return;
+  diagRunning = true;
+  const detail = document.getElementById('checkDetail');
+  detail.style.whiteSpace = 'pre-line';
+  detail.style.textAlign = 'left';
+  const lines = DIAG_TESTS.map(t => t.label + ': čeka red');
+  const render = () => { detail.textContent = lines.join('\n\n') + '\n\n' + navigator.userAgent; };
+  show('sending', 'Dijagnostika radi…', '');
+  render();
+  for (let i = 0; i < DIAG_TESTS.length; i++) {
+    lines[i] = DIAG_TESTS[i].label + ': šalje se…';
+    render();
+    const result = await diagOne(DIAG_TESTS[i], now => { lines[i] = DIAG_TESTS[i].label + ': ' + now; render(); });
+    lines[i] = DIAG_TESTS[i].label + ': ' + result;
+    render();
+  }
+  document.getElementById('check').dataset.state = 'ok';
+  document.getElementById('checkTitle').textContent = 'Dijagnostika gotova';
+  const btn = document.getElementById('checkAgain');
+  btn.textContent = 'Pokreni ponovo';
+  btn.hidden = false;
+  diagRunning = false;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  if (location.hash === DIAG_HASH) {
+    document.getElementById('checkAgain').addEventListener('click', runDiag);
+    show('idle', 'Dijagnostika forme',
+      'Šalje FormSubmit-u 3 probne poruke (Marku stižu 3 mejla "DIJAGNOSTIKA, nije prijava") i ispiše šta je '
+      + 'FormSubmit odgovorio i za koliko sekundi. Traje do 4 minuta; ne zatvaraj stranicu dok ne piše "gotova".',
+      'Pokreni');
+    return;
+  }
   document.getElementById('checkAgain').addEventListener('click', send);
   if (location.hash !== CHECK_HASH) {
     show('idle', 'Jutarnja provjera forme', 'Ovu stranicu otvara automatizacija na telefonu. Otvorena ovako, ne šalje ništa.');

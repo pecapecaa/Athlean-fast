@@ -199,6 +199,51 @@ const CASES = [
     await m.context.close();
   }
 
+  // ---- provjera#dijagnoza: nothing until "Pokreni", then three tries, one
+  //      after another, each shown with status, time and what came back.
+  {
+    console.log('\nDiagnostics page');
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await context.route(/\/provjera\.js/, async route => {
+      const res = await route.fetch();
+      const code = (await res.text()).replace(/const DIAG_TIMEOUT = \d+;/, 'const DIAG_TIMEOUT = 1500;')
+        .replace(/const CHECK_KEY = '[^']*';/, "const CHECK_KEY = '';");
+      await route.fulfill({ response: res, body: code });
+    });
+    const sent = [];
+    await context.route('**/formsubmit.co/**', async route => {
+      const req = route.request();
+      sent.push({ type: req.headers()['content-type'] || '', body: req.postData() || '' });
+      const n = sent.length;
+      if (n === 1) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true","message":"The form was submitted successfully."}' });
+      if (n === 2) { await new Promise(r => setTimeout(r, 2500)); return route.fulfill({ status: 200, body: '{}' }).catch(() => {}); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"false","message":"This form needs Activation."}' });
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/provjera#dijagnoza');
+    await page.waitForTimeout(500);
+    const idle = await page.evaluate(() => ({ title: document.getElementById('checkTitle').textContent, button: document.getElementById('checkAgain').textContent }));
+    expect('opened with #dijagnoza: nothing is sent until "Pokreni"', sent.length === 0 && /Dijagnostika/.test(idle.title) && idle.button === 'Pokreni', JSON.stringify(idle));
+    await page.click('#checkAgain');
+    await page.waitForFunction(() => document.getElementById('checkTitle').textContent === 'Dijagnostika gotova', null, { timeout: 20000 }).catch(() => {});
+    const text = await page.$eval('#checkDetail', el => el.textContent);
+    expect('three tries, each line with what happened: an answer with its time, no answer, a refusal',
+      sent.length === 3
+      && /1\. kratka \(JSON\): HTTP 200 posle \d+\.\d s \(application\/json\): \{"success":"true"/.test(text)
+      && /2\. kao prijava \(JSON\): BEZ ODGOVORA ni posle 1\.5 s/.test(text)
+      && /3\. kao prijava \(obična forma\): HTTP 200 .*needs Activation/.test(text), text);
+    let second = {};
+    try { second = JSON.parse(sent[1].body); } catch (err) { /* checked below */ }
+    expect('the second is sent like a sign-up, as JSON', /application\/json/.test(sent[1].type)
+      && second['Ime i prezime'] === 'Dijagnostika 2' && /nije prijava/.test(second._subject), JSON.stringify(sent[1]).slice(0, 200));
+    expect('the third as a plain form (no CORS pre-check)', /x-www-form-urlencoded/.test(sent[2].type)
+      && /Dijagnostika(\+|%20)3/.test(sent[2].body), JSON.stringify(sent[2]).slice(0, 200));
+    expect('no errors on the page', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
   await browser.close();
   console.log(failures ? `\n${failures} failed` : '\nAll passed');
   process.exit(failures ? 1 : 0);
