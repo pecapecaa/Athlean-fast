@@ -1,0 +1,45 @@
+# Objava sajta na Cloudflare posle svakog push-a na main.
+#
+# Cloudflare sam ne primi vest o push-u: ovaj GitHub nalog je već povezan sa
+# drugim Cloudflare nalogom, a jedan GitHub nalog sme da bude povezan sa samo
+# jednim (developers.cloudflare.com/workers/ci-cd/builds/git-integration/
+# github-integration). Zato ga ovde pozivamo preko Deploy Hook-a: Cloudflare
+# tada sam preuzme main, sklopi sajt (wrangler.jsonc) i objavi ga.
+#
+# Link hook-a je tajna CLOUDFLARE_DEPLOY_HOOK (GitHub → Settings → Secrets
+# and variables → Actions). Pravi se u Cloudflare-u: Worker athlean-fast →
+# Settings → Builds → Deploy Hooks, grana main. Ko ima link može samo da
+# pokrene novi build, ništa drugo.
+name: Objava
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: objava
+  cancel-in-progress: false
+
+jobs:
+  objava:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cloudflare sklapa i objavljuje main
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "Nema tajne CLOUDFLARE_DEPLOY_HOOK (GitHub → Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          odgovor=$(curl -fsS --retry 3 --retry-delay 10 --max-time 30 -X POST "$HOOK") || {
+            echo "Cloudflare nije odgovorio na Deploy Hook (link obrisan ili pogrešan?)."
+            exit 1
+          }
+          echo "$odgovor" | jq -e '.success == true' >/dev/null || { echo "Cloudflare nije prihvatio: $odgovor"; exit 1; }
+          echo "$odgovor" | jq -r '"Cloudflare build " + .result.build_uuid + " za granu " + (.result.branch // "main") + (if .result.already_exists then " (već je bio pokrenut)" else "" end)'
