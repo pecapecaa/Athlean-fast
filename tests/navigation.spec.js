@@ -82,6 +82,18 @@ async function run() {
     check('scrolls to the coaching', await inView(page, 'mentorship'));
     check('and then cleans the address', hashOf(page) === '', page.url());
     await page.close();
+
+    // Arriving is a jump, not a glide past the whole page: the page's smooth
+    // scrolling took seconds to reach the coaching on a phone.
+    const quick = await browser.newPage();
+    await quick.goto(BASE + '/#mentorship', { waitUntil: 'domcontentloaded' });
+    await quick.waitForTimeout(50);
+    const at = await quick.evaluate(() => {
+      const top = document.getElementById('mentorship').getBoundingClientRect().top;
+      return { top: Math.round(top), y: Math.round(scrollY) };
+    });
+    check('lands on it at once, without gliding there', Math.abs(at.top) <= 2 && at.y > 0, JSON.stringify(at));
+    await quick.close();
   }
 
   // ---- 4. A level card opens its page, and Back returns.
@@ -208,7 +220,9 @@ async function run() {
     let release;
     const held = new Promise(resolve => { release = resolve; });
     await page.route(/transformacije\//, async route => { await held; await route.continue(); });
-    await page.goto(BASE + '/#transformations');
+    // Not 'load': the page lands on the strip at once, so the photos in view
+    // are part of the load, and they are held here until release().
+    await page.goto(BASE + '/#transformations', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(800);
     const total = await page.$$eval('.transformation-shot', els => els.length);
     const waiting = await page.$$eval('.transformation-shot', els => els.filter(e =>

@@ -1167,6 +1167,8 @@ function goToSection(target, behavior) {
 
 // Arriving from a subpage as ./#levels: land there, then tidy the address.
 // One correction after load, unless the visitor has already started scrolling.
+// 'instant', not 'auto': 'auto' takes the page's smooth scrolling (styles.css),
+// and gliding past the whole page to #mentorship took seconds on a phone.
 function landOnHash() {
   const wanted = location.hash;
   if (!wanted) return;
@@ -1174,13 +1176,13 @@ function landOnHash() {
   let target = null;
   try { target = document.querySelector(wanted); } catch (err) { return; }
   if (!target) return;
-  goToSection(target, 'auto');
+  goToSection(target, 'instant');
   let ownScroll = false;
   const noteScroll = () => { ownScroll = true; };
   window.addEventListener('wheel', noteScroll, { once: true, passive: true });
   window.addEventListener('touchstart', noteScroll, { once: true, passive: true });
   window.addEventListener('keydown', noteScroll, { once: true });
-  const settle = () => { if (!ownScroll) goToSection(target, 'auto'); };
+  const settle = () => { if (!ownScroll) goToSection(target, 'instant'); };
   if (document.readyState === 'complete') setTimeout(settle, 60);
   else window.addEventListener('load', () => setTimeout(settle, 60), { once: true });
 }
