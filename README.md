@@ -106,14 +106,16 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 ## Domen
 
 https://athleanfast.com, kupljen na Cloudflare-u (Markov nalog; održavalac
-je član naloga kao Administrator). Sajt je na Cloudflare Pages, povezan sa
-ovim repozitorijumom: svaki push na `main` se sam objavi, a svaka druga
-grana dobije probnu adresu (`<grana>.athlean-fast.pages.dev`).
+je član naloga kao Administrator). Sajt služi Cloudflare Worker
+`athlean-fast` (samo statički fajlovi), povezan sa ovim repozitorijumom:
+svaki push na `main` se sam objavi, a svaka druga grana dobije probnu
+verziju (Worker → Deployments).
 
-- Pages projekat: Framework preset "None", Build command
-  `node tools-build.js`, Build output directory `_site`. `tools-build.js`
-  sklapa sajt bez testova, alatki i README-a, po istom spisku kao
-  `_config.yml`.
+- `wrangler.jsonc`: Cloudflare pokreće `npx wrangler deploy`, koji prvo
+  sklopi sajt (`node tools-build.js`, bez testova, alatki i README-a, po
+  istom spisku kao `_config.yml`), pa objavi `_site`. Nepostojeća stranica
+  dobija `404.html` sa statusom 404; `nivo.html` se otvara i kao `/nivo`
+  (adrese u sitemap-u i canonical su bez `.html`).
 - `_headers`: bezbednosna zaglavlja i keš (vidi komentar u fajlu; test u
   `tests/seo.spec.js` pazi da je sve što se čuva zauvek označeno sa ?v=).
 - `www` se preusmerava na adresu bez `www` (Cloudflare Redirect Rule), i
@@ -141,13 +143,12 @@ grana dobije probnu adresu (`<grana>.athlean-fast.pages.dev`).
 - Formulari: polje-zamka za botove (`_honey`) i ograničenja dužine polja.
 - Iz adrese stranice u mejl i analitiku ulazi samo kratka oznaka izvora
   (slova, brojevi, `-`, `_`) i nivo koji postoji; sve ostalo se odbacuje.
-- `_config.yml` (GitHub Pages) i `tools-build.js` (Cloudflare Pages)
-  sklanjaju testove, alatke i README sa javnog sajta.
+- `_config.yml` (GitHub Pages) i `tools-build.js` (Cloudflare) sklanjaju
+  testove, alatke i README sa javnog sajta.
 - `.well-known/security.txt`: kontakt za prijavu bezbednosnog problema
   (važi do datuma u `Expires`, obnoviti pre toga).
-- GitHub Pages ne dozvoljava sopstvena HTTP zaglavlja (HSTS, zabrana
-  ugrađivanja u tuđe stranice); sa pravim domenom to može da doda
-  Cloudflare (besplatno) ispred sajta.
+- HTTP zaglavlja (HSTS, zabrana ugrađivanja u tuđe stranice, nosniff,
+  keš) su u `_headers`; Cloudflare ih dodaje svakom odgovoru.
 
 ## Samostalnost (kad nešto spolja ne radi)
 

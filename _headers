@@ -1,4 +1,5 @@
-# Cloudflare Pages čita ovaj fajl i dodaje ova zaglavlja kad servira sajt.
+# Cloudflare (Worker, iz _site/) čita ovaj fajl i dodaje ova zaglavlja kad
+# servira sajt; sam fajl se ne vidi na sajtu.
 # GitHub Pages ga ne objavljuje (Jekyll preskače fajlove sa "_").
 #
 # Keš, pravilo: fajl čija se adresa menja kad mu se menja sadržaj sme da se

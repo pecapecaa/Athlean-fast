@@ -2,8 +2,8 @@
 // stricter.
 //
 // It does two things a plain file server does not: it serves foo.html at
-// /foo, as GitHub Pages does, and it permanently redirects /foo.html to /foo,
-// as Cloudflare Pages does, so a link to the long form is caught here. Testing against a
+// /foo, as GitHub Pages does, and it redirects /foo.html to /foo, as the
+// Cloudflare Worker does, so a link to the long form is caught here. Testing against a
 // plain file server means testing a different site than the one visitors
 // get — the URLs in the sitemap, in every canonical link and in every
 // internal link would look right locally and redirect in production.
@@ -58,21 +58,21 @@ http.createServer((req, res) => {
   let pathname = url.pathname;
   if (SITE_PATH !== '/' && pathname.startsWith(SITE_PATH)) pathname = '/' + pathname.slice(SITE_PATH.length);
 
-  // Pages redirects the .html form to the extensionless one, permanently.
+  // The Worker redirects the .html form to the extensionless one (307).
   if (pathname.endsWith('.html') && !pathname.endsWith('/index.html')) {
     const clean = pathname.slice(0, -'.html'.length);
-    res.writeHead(308, { Location: clean + url.search });
+    res.writeHead(307, { Location: clean + url.search });
     return res.end();
   }
 
   // A folder is served from its index.html, and asked for without the
-  // closing slash it is redirected to it, as Pages does.
+  // closing slash it is redirected to it, as the Worker does.
   if (pathname.endsWith('/')) pathname += 'index.html';
 
   let file = resolveSafe(pathname);
   if (!file) { res.writeHead(403); return res.end('Forbidden'); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory() && fs.existsSync(path.join(file, 'index.html'))) {
-    res.writeHead(301, { Location: pathname + '/' + url.search });
+    res.writeHead(307, { Location: pathname + '/' + url.search });
     return res.end();
   }
 
