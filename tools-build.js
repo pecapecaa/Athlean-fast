@@ -1,12 +1,12 @@
-// Sklapa sajt za Cloudflare Pages u _site/: sve što se objavljuje, bez
-// testova, alatki i README-a.
+// Sklapa sajt za Cloudflare u _site/: sve što se objavljuje, bez testova,
+// alatki i README-a.
 //
 //   node tools-build.js
 //
-// Cloudflare Pages: Build command "node tools-build.js", Build output
-// directory "_site". GitHub Pages ovo ne koristi: tamo isto radi _config.yml
-// (Jekyll), i odatle se ovde čita šta se ne objavljuje, da spisak postoji
-// samo na jednom mestu.
+// Cloudflare (Worker) ovo pokreće sam pri "npx wrangler deploy", jer je tako
+// zapisano u wrangler.jsonc. GitHub Pages ovo ne koristi: tamo isto radi
+// _config.yml (Jekyll), i odatle se ovde čita šta se ne objavljuje, da spisak
+// postoji samo na jednom mestu.
 
 const fs = require('fs');
 const path = require('path');
