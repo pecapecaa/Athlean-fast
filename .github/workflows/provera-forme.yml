@@ -1,17 +1,16 @@
-# Dnevna provera sajta: dostupan je i ima formular za prijavu. Ako nije,
-# provera padne i GitHub pošalje mejl vlasniku repozitorijuma (održavaocu).
-# Održavaocu stiže samo kad postoji problem.
+# Dnevna provera sajta (.github/zdravlje.js): stranice, forme, CSS/JS, slike,
+# videi, preusmeravanja, sertifikat, domen (kad ističe), DNS i DNSSEC. Ako
+# nešto ne valja, provera padne i GitHub pošalje mejl vlasniku repozitorijuma
+# (održavaocu), sa uputstvom šta uraditi. Mejl stiže samo kad postoji problem.
+# Pregled: Actions → Provera sajta → poslednje pokretanje (tabela u Summary).
 #
-# FormSubmit se odavde NE proverava: njegova zaštita od botova (Cloudflare)
-# ne pušta GitHub servere, ni curl ni pravi pregledač (provereno 5. dec.
-# 2026: i njegova početna strana vraća zaštitu). Posetiocima to ne smeta.
-# FormSubmit se proverava sa telefona (provjera.html, README "Jutarnja
-# provera") ili ručno sa računara (.github/provera-forme.js). Sa ključem u
-# script.js prijave idu prvo preko Web3Forms-a, a FormSubmit je rezerva.
+# FormSubmit i Web3Forms se odavde NE proveravaju: njihova zaštita od botova
+# (Cloudflare) ne pušta GitHub servere. Posetiocima to ne smeta. Forma se
+# proverava sa telefona (provjera.html, README "Jutarnja provera") ili ručno
+# sa računara (.github/provera-forme.js).
 #
-# Ručno pokretanje: Actions -> Provera forme -> Run workflow. Sa pravim
-# domenom promeniti SITE ispod.
-name: Provera forme
+# Ručno pokretanje: Actions → Provera sajta → Run workflow.
+name: Provera sajta
 
 on:
   schedule:
@@ -21,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: write   # samo za korak "da se provera ne ugasi" ispod
 
 env:
   SITE: https://athleanfast.com/
@@ -28,11 +28,19 @@ env:
 jobs:
   provera:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Sajt je dostupan i ima formular za prijavu
-        run: |
-          html=$(curl -fsS --retry 3 --retry-delay 20 --max-time 30 "$SITE")
-          echo "$html" | grep -q 'id="joinForm"' || { echo "Na početnoj nema formulara za prijavu"; exit 1; }
-          echo "$html" | grep -q 'id="contactForm"' || { echo "Na početnoj nema kontakt forme"; exit 1; }
-          echo "Sajt radi."
+      - uses: actions/checkout@v4
+
+      - name: Sajt, domen, sertifikat i DNS
+        run: node .github/zdravlje.js
+
+      # GitHub sam ugasi zakazane provere u javnom repozitorijumu posle 60
+      # dana bez izmena (i pre toga pošalje mejl). Ovo je svaki put ponovo
+      # uključi, pa radi i kad se na sajtu mesecima ništa ne menja.
+      - name: Da GitHub ne ugasi ovu proveru
+        if: always() && github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/provera-forme.yml/enable"

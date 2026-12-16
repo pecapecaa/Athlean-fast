@@ -1,5 +1,10 @@
 # Objava sajta na Cloudflare posle svakog push-a na main.
 #
+# Redosled: 1) svi testovi (tests/run.sh); ako ijedan padne, ništa se ne
+# objavljuje i sajt ostaje kakav je bio. 2) Cloudflare sklopi i objavi main.
+# 3) Provera da sajt stvarno služi novu verziju i da sve radi
+# (.github/zdravlje.js --objava). Ako 1) ili 3) ne prođe, GitHub pošalje mejl.
+#
 # Cloudflare sam ne primi vest o push-u: ovaj GitHub nalog je već povezan sa
 # drugim Cloudflare nalogom, a jedan GitHub nalog sme da bude povezan sa samo
 # jednim (developers.cloudflare.com/workers/ci-cd/builds/git-integration/
@@ -10,12 +15,20 @@
 # and variables → Actions). Pravi se u Cloudflare-u: Worker athlean-fast →
 # Settings → Builds → Deploy Hooks, grana main. Ko ima link može samo da
 # pokrene novi build, ništa drugo.
+#
+# Hitno, kad testovi ne prolaze zbog samog testa a ispravka mora odmah:
+# Actions → Objava → Run workflow → "Bez testova".
 name: Objava
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      bez_testova:
+        description: 'Bez testova (samo u hitnom slučaju)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,10 +38,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  objava:
+  testovi:
+    if: ${{ !inputs.bez_testova }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pregledač za testove (Playwright, Chromium)
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Testovi
+        run: bash tests/run.sh
+
+  objava:
+    needs: testovi
+    if: ${{ always() && (needs.testovi.result == 'success' || (needs.testovi.result == 'skipped' && inputs.bez_testova)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Cloudflare sklapa i objavljuje main
         env:
           HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
@@ -43,3 +76,17 @@ jobs:
           }
           echo "$odgovor" | jq -e '.success == true' >/dev/null || { echo "Cloudflare nije prihvatio: $odgovor"; exit 1; }
           echo "$odgovor" | jq -r '"Cloudflare build " + .result.build_uuid + " za granu " + (.result.branch // "main") + (if .result.already_exists then " (već je bio pokrenut)" else "" end)'
+
+      - name: Nova verzija je na sajtu i sve radi
+        env:
+          SITE: https://athleanfast.com/
+        run: |
+          node .github/zdravlje.js --objava && exit 0
+          # Ako je u međuvremenu stigao noviji push, sajt s pravom služi
+          # njega; to proverava njegova objava.
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+            echo "Na main je u međuvremenu stigao noviji commit ($head); njega proverava njegova objava."
+            exit 0
+          fi
+          exit 1

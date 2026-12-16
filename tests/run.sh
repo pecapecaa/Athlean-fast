@@ -15,6 +15,8 @@ PORT="${PORT:-8299}"
 node tools-version.js --check
 
 export NODE_PATH="${NODE_PATH:-/opt/node22/lib/node_modules}"
+# Browsers started by the tests reach nothing but localhost (tests/no-outside.js).
+export NODE_OPTIONS="${NODE_OPTIONS:-} --require $PWD/tests/no-outside.js"
 
 node tests/server.js "$PORT" >/dev/null 2>&1 &
 SERVER_PID=$!

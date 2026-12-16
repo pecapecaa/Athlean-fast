@@ -3,7 +3,12 @@
     ./tests/run.sh
 
 Podiže lokalni server, pokrene sve provere i ugasi server. Izlazni kod 0
-znači da je sve prošlo.
+znači da je sve prošlo. Isto pokreće GitHub pre svake objave
+(`.github/workflows/objava.yml`): ako ijedan test padne, sajt se ne objavljuje.
+
+Pregledač koji testovi pokreću ne može nikud osim na localhost
+(`tests/no-outside.js`): na GitHub-u je mreža otvorena, pa bi prijava koja
+promakne lažnom Web3Forms-u ili FormSubmit-u u testu stigla Marku kao prava.
 
 Server je `tests/server.js`, a ne običan fajl-server: GitHub Pages poslužuje
 `nivo.html` na adresi `/nivo`, kako sajt i linkuje. Sa običnim serverom

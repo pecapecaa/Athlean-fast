@@ -117,6 +117,15 @@ povezan sa drugim Cloudflare nalogom (vidi komentar u `objava.yml`); vezu
 sa GitHub-om u Worker → Settings → Builds ne dirati. Ručno: Worker →
 Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 
+Objava ide u tri koraka, i svaki koji ne uspe pošalje mejl održavaocu:
+1) svi testovi (`tests/run.sh`) na GitHub-u; ako ijedan padne, ništa se ne
+objavljuje i sajt ostaje kakav je bio; 2) Deploy Hook; 3) do 10 minuta
+čekanja da sajt služi baš nove stranice, pa provera stranica, fajlova,
+videa i preusmeravanja (`node .github/zdravlje.js --objava`). Ako 3) ne
+prođe, build na Cloudflare-u je verovatno pao (log: Worker → Deployments),
+a sajt i dalje radi sa prethodnom verzijom. Hitno, kad pada sam test a
+ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
+
 - `wrangler.jsonc`: Cloudflare pokreće `npx wrangler deploy`, koji prvo
   sklopi sajt (`node tools-build.js`, bez testova, alatki i README-a, po
   istom spisku kao `_config.yml`), pa objavi `_site`. Nepostojeća stranica
@@ -142,7 +151,7 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
 - Promena domena ubuduće: `SITE_ORIGIN` u `data.js`; canonical, og i JSON-LD
   u `index.html`, `og:image` u `nivo.html`, canonical u `privatnost.html`,
   `Canonical` u `.well-known/security.txt`, `SITE` u
-  `.github/workflows/provera-forme.yml`; pa `node tools-sitemap.js` i
+  `.github/workflows/provera-forme.yml`, `objava.yml` i `.github/zdravlje.js`; pa `node tools-sitemap.js` i
   `node tools-version.js`. Prijaviti u Google Search Console.
 
 ## Bezbednost
@@ -207,12 +216,23 @@ Deployments → ⋯ → Retry build, ili Actions → Objava → Run workflow.
   radi. Bot uhvaćen u zamku (`_honey`) ide samo na FormSubmit, koji ga
   odbacuje. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
-- **Dnevna provera** (`.github/workflows/provera-forme.yml`): GitHub ujutru
-  i uveče proveri da je sajt dostupan i da ima obe forme. Ako nešto ne
-  radi, provera padne i GitHub pošalje mejl održavaocu: održavaocu stiže
-  samo kad postoji problem. Ručno: Actions → Provera forme → Run workflow.
-  GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu:
-  tada je dovoljno ponovo kliknuti Enable.
+- **Dnevna provera** (`.github/workflows/provera-forme.yml`, skripta
+  `.github/zdravlje.js`): GitHub ujutru i uveče proveri sve što može da
+  obori sajt, a da se ne vidi odmah: stranice i obe forme, svaki CSS i JS
+  (i da sadržaj odgovara `?v=` otisku), slike i fontove, videe (206 preko
+  `worker.js`; 429 znači potrošen besplatni dnevni limit Workera),
+  preusmeravanja sa http i www, bezbednosna zaglavlja, sertifikat (javi ako
+  ga Cloudflare ne obnovi), domen (javi 25 dana pre isteka ako ga Cloudflare
+  nije sam produžio, ili ako je domen blokiran), DNS i DNSSEC preko
+  Cloudflare i Google DNS-a, i rok u `security.txt`. Ako nešto ne valja,
+  provera padne i GitHub pošalje mejl održavaocu, sa uputstvom šta uraditi;
+  stiže samo kad postoji problem. Tabela: Actions → Provera sajta →
+  poslednje pokretanje. Ručno: Run workflow, ili lokalno
+  `node .github/zdravlje.js` (domen i DNS iz Claude okruženja ne rade).
+  GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu;
+  provera se zato svaki put sama ponovo uključi (korak "Da GitHub ne ugasi
+  ovu proveru"). Ako ipak stigne GitHub mejl da je ugašena: Actions →
+  Provera sajta → Enable workflow.
 - **FormSubmit se ne može proveravati sa GitHub-a**: njegova zaštita od
   botova (Cloudflare) ne pušta GitHub servere, ni curl ni pravi pregledač
   (provereno 5. 12. 2026). Posetiocima to ne smeta. Provera sa kućnog
