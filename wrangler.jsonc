@@ -15,5 +15,12 @@
     "run_worker_first": ["/videos/*"],
     // Nepostojeća stranica: 404.html sa statusom 404.
     "not_found_handling": "404-page"
+  },
+  // Svako jutro pokreće dnevnu proveru sajta na GitHub-u (worker.js,
+  // scheduled; tajna GITHUB_TOKEN). Vreme je UTC: 4:07 i 5:07 UTC su 6:07
+  // po našem vremenu leti, odnosno zimi; mejl ide sa prvog posle 6h, i samo
+  // jednom. 6:37 UTC je rezerva, ako GitHub tada ne odgovara.
+  "triggers": {
+    "crons": ["7 4 * * *", "7 5 * * *", "37 6 * * *"]
   }
 }

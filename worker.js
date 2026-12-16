@@ -11,14 +11,78 @@
 // Veličinu fajla Cloudflare ovde ne kaže (nema Content-Length), a deo fajla
 // bez nje ne može da se opiše, pa je zapisuje tools-build.js pri svakom
 // buildu u video-sizes.json.
+//
+// Drugi posao: svako jutro (wrangler.jsonc, "triggers") pokrene dnevnu
+// proveru sajta na GitHub-u, sa koje Marku ide mejl. GitHub-ova zakazana
+// pokretanja kasne i po nekoliko sati, a Cloudflare-ov raspored je tačan.
 
 import SIZES from './video-sizes.json' with { type: 'json' };
 
 export default {
   async fetch(request, env) {
     return serveWithRanges(request, req => env.ASSETS.fetch(req), path => SIZES[path]);
+  },
+
+  async scheduled(controller, env) {
+    await startDailyCheck(env.GITHUB_TOKEN, (url, init) => fetch(url, init), sleep);
   }
 };
+
+// The daily check (.github/workflows/provera-forme.yml), started the way
+// Run workflow starts it, with the input `jutro`: run it as the morning run,
+// which mails Marko unless today's mail has already gone out. Not exported:
+// Cloudflare takes every export of this file for a handler, and refuses to
+// start the Worker when one is not a function.
+const DAILY_CHECK =
+  'https://api.github.com/repos/pecapecaa/Athlean-fast/actions/workflows/provera-forme.yml/dispatches';
+
+// Starts the daily check. `token` is the Worker secret GITHUB_TOKEN: a
+// fine-grained GitHub token for this repository only, Actions read and
+// write. Tries three times, 30 s and 60 s apart, while GitHub is briefly
+// unavailable; a refused token or request is not retried. Throws when the
+// run could not be started, so the event shows as failed in Cloudflare
+// (Worker → Settings → Trigger Events). Exported for tests/jutro.spec.js.
+export async function startDailyCheck(token, fetchFn, wait) {
+  if (!token) throw new Error('GITHUB_TOKEN is not set (Worker → Settings → Variables and Secrets)');
+
+  let lastError = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) await wait((attempt - 1) * 30_000);
+    let res;
+    try {
+      res = await fetchFn(DAILY_CHECK, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+          // GitHub's API refuses requests without one.
+          'User-Agent': 'athlean-fast-worker'
+        },
+        body: JSON.stringify({ ref: 'main', inputs: { jutro: 'true' } })
+      });
+    } catch (err) {
+      lastError = `network: ${err && err.message ? err.message : err}`;
+      continue;
+    }
+    if (res.ok) {
+      if (res.body) await res.body.cancel();
+      return attempt;
+    }
+    const detail = `GitHub ${res.status}: ${(await res.text()).slice(0, 300)}`;
+    // 401 bad or expired token, 403 no permission, 404 no access to the
+    // repository, 422 the workflow does not take this input: retrying the
+    // same request cannot help.
+    if ([401, 403, 404, 422].includes(res.status)) throw new Error(detail);
+    lastError = detail;
+  }
+  throw new Error(`daily check not started after 3 tries; last: ${lastError}`);
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 // Answers `request` from `fetchAsset` (which ignores Range), honouring a
 // single byte range. `sizeOf(pathname)` gives the file's size when the asset

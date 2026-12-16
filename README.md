@@ -135,7 +135,10 @@ ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
   statički fajlovi uvek šalju ceo fajl, a Safari (iPhone) video pušta samo
   kad dobije traženi deo (206), pa ga Worker iseče. Veličine videa zapisuje
   `tools-build.js` u `video-sizes.json` pri svakom buildu (Cloudflare ih
-  Workeru ne kaže). Test: `tests/videos.spec.js`.
+  Workeru ne kaže). Test: `tests/videos.spec.js`. Drugi posao: svako jutro
+  pokrene dnevnu proveru na GitHub-u (vidi „Dnevna provera“; test
+  `tests/jutro.spec.js`). `worker.js` sme da izvozi samo funkcije: Cloudflare
+  svaki izvoz uzima za handler i ne pokrene Worker kad jedan nije funkcija.
 - Statistika posjeta: Cloudflare Web Analytics (Markov Cloudflare nalog →
   Web Analytics), bez kolačića, opisana u politici privatnosti. Skriptu
   ubacuje sam Cloudflare (sa proverom integriteta), a CSP je dozvoljava
@@ -217,7 +220,7 @@ ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
   odbacuje. Ako ne uspe ni rezerva, ništa upisano se ne gubi, a ispod
   dugmeta se nudi isto mejlom (već napisan), Viberom ili pozivom.
 - **Dnevna provera** (`.github/workflows/provera-forme.yml`, skripta
-  `.github/zdravlje.js`): GitHub ujutru i uveče proveri sve što može da
+  `.github/zdravlje.js`): GitHub svaki dan proveri sve što može da
   obori sajt, a da se ne vidi odmah: stranice i obe forme, svaki CSS i JS
   (i da sadržaj odgovara `?v=` otisku), slike i fontove, videe (206 preko
   `worker.js`; 429 znači potrošen besplatni dnevni limit Workera),
@@ -230,6 +233,18 @@ ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
   greška. **Marku jednom dnevno** (prvo pokretanje posle 6h, oznaka u
   GitHub kešu) stiže mejl: zelen „Sajt radi“ ili crven sa spiskom šta ne
   radi (`.github/mejl.js`, šalje `.github/posalji-mejl.py` preko Gmail-a).
+  **Jutarnju proveru u 6:07 pokreće Cloudflare** (`wrangler.jsonc`
+  „triggers“, `worker.js` scheduled, Run workflow sa ulazom „jutro“), jer
+  GitHub zakazana pokretanja kasne i po nekoliko sati (decembra 2026.
+  jutarnje, zakazano za 5:17 UTC, krenulo je i u 13:18). GitHub-ovi
+  termini u workflow-u su rezerva. Za to Cloudflare treba tajnu `GITHUB_TOKEN` (Worker
+  athlean-fast → Settings → Variables and Secrets, tip Secret): GitHub
+  fine-grained token (github.com/settings/personal-access-tokens/new), samo
+  za ovaj repozitorijum, dozvola Actions: Read and write. Kad token istekne,
+  GitHub nedelju dana ranije pošalje mejl; dotle mejl Marku stiže, samo
+  kasnije, sa GitHub-ovih termina. Da li je jutros krenulo: Worker →
+  Settings → Trigger Events → View events, ili u Actions pokretanje
+  „workflow_dispatch“ oko 6:07.
   Za to su potrebne GitHub tajne `MAIL_USER` (Gmail adresa pošiljaoca) i
   `MAIL_PASS` (Google „lozinka za aplikaciju“, myaccount.google.com/apppasswords,
   traži uključenu verifikaciju u 2 koraka); bez njih se mejl ne šalje.

@@ -8,8 +8,11 @@
 # još i padne, pa GitHub pošalje mejl održavaocu, sa uputstvom šta uraditi.
 # Pregled: Actions → Provera sajta → poslednje pokretanje (tabela u Summary).
 #
-# Tri termina dnevno, jer GitHub zakazana pokretanja ume da zakasni satima
-# ili da preskoči; mejl ipak ide samo jednom (oznaka u GitHub kešu po danu).
+# Jutarnju proveru u 6:07 pokreće Cloudflare (worker.js, wrangler.jsonc
+# "triggers", sa ulazom "jutro"), jer GitHub zakazana pokretanja kasne i po
+# nekoliko sati. Termini ispod su rezerva, ako Cloudflare ne uspe (npr. istekao
+# token GITHUB_TOKEN). Mejl ipak ide samo jednom dnevno (oznaka u GitHub
+# kešu po danu).
 #
 # FormSubmit i Web3Forms se odavde NE proveravaju: njihova zaštita od botova
 # (Cloudflare) ne pušta GitHub servere. Posetiocima to ne smeta. Forma se
@@ -39,10 +42,20 @@ on:
         description: 'Pošalji i mejl Marku'
         type: boolean
         default: false
+      jutro:
+        description: 'Kao jutarnja provera (mejl samo ako današnji nije poslat)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: write   # oznaka "mejl poslat" u kešu i korak "da se provera ne ugasi"
+
+# Jedna po jedna: kad Cloudflare i GitHub krenu u isto vreme, druga čeka da
+# prva zapamti da je mejl poslat, pa Marku ne stignu dva.
+concurrency:
+  group: provera-sajta
+  cancel-in-progress: false
 
 env:
   SITE: https://athleanfast.com/
@@ -63,7 +76,7 @@ jobs:
 
       - name: Da li je današnji mejl već poslat
         id: poslat
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.jutro
         uses: actions/cache/restore@v4
         with:
           path: .mejl-poslat
@@ -76,7 +89,7 @@ jobs:
       - name: Mejl Marku (jednom dnevno)
         id: mejl
         if: >-
-          always() && (inputs.mejl || (github.event_name == 'schedule'
+          always() && (inputs.mejl || ((github.event_name == 'schedule' || inputs.jutro)
           && steps.poslat.outputs.cache-hit != 'true' && fromJSON(steps.dan.outputs.sat) >= 6))
         env:
           MAIL_USER: ${{ secrets.MAIL_USER }}
