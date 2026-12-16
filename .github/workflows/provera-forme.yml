@@ -82,10 +82,14 @@ jobs:
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_PASS: ${{ secrets.MAIL_PASS }}
           MAIL_MARKER: .mejl-poslat/poslat
-        run: python3 .github/posalji-mejl.py zdravlje-mejl.json
+        run: |
+          python3 .github/posalji-mejl.py zdravlje-mejl.json
+          # Samo kad je mejl stvarno otišao (bez tajni se ne šalje).
+          if [ -f .mejl-poslat/poslat ]; then echo "poslat=da" >> "$GITHUB_OUTPUT"; fi
 
+      # I ručno poslat mejl važi kao današnji, da Marku ne stignu dva.
       - name: Zapamti da je današnji mejl poslat
-        if: always() && github.event_name == 'schedule' && steps.mejl.outcome == 'success' && hashFiles('.mejl-poslat/poslat') != ''
+        if: always() && steps.mejl.outputs.poslat == 'da'
         uses: actions/cache/save@v4
         with:
           path: .mejl-poslat
