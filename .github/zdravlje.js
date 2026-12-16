@@ -244,24 +244,40 @@ daily('DNS i DNSSEC', async () => {
     Cloudflare: name => `https://cloudflare-dns.com/dns-query?name=${name}&type=A`,
     Google: name => `https://dns.google/resolve?name=${name}&type=A`
   };
-  const out = [];
+  // SERVFAIL or no address: visitors cannot reach the site, a failure. A
+  // resolver that answers but has not (yet) validated DNSSEC, e.g. for a
+  // day after DNSSEC is switched on while it still holds the old answer, or
+  // one that did not answer at all: only a warning, the site is reachable.
+  const warnings = [];
+  const validated = [];
   for (const [who, url] of Object.entries(resolvers)) {
+    let all = true;
     for (const name of [HOST, 'www.' + HOST]) {
       let r;
       try {
         r = await get(url(name), { headers: { accept: 'application/dns-json' } });
       } catch (e) {
-        throw new Warn(`${who} DNS servis danas nije odgovorio (${e.message})`);
+        warnings.push(`${who} DNS servis danas nije odgovorio (${e.message})`);
+        all = false;
+        break;
       }
-      if (r.status !== 200) throw new Warn(`${who} DNS servis vraća ${r.status}`);
+      if (r.status !== 200) {
+        warnings.push(`${who} DNS servis vraća ${r.status}`);
+        all = false;
+        break;
+      }
       const a = await r.json();
       if (a.Status === 2) throw new Error(`${who} DNS: SERVFAIL za ${name}. Najčešće pokvaren DNSSEC: sajt se ne otvara većini posetilaca. Cloudflare → ${HOST} → DNS → Settings → DNSSEC.`);
       if (a.Status !== 0 || !(a.Answer || []).some(x => x.type === 1 || x.type === 5)) throw new Error(`${who} DNS ne zna adresu za ${name} (Status ${a.Status})`);
-      if (signed && !a.AD) throw new Error(`${who} DNS: DNSSEC je uključen, a odgovor za ${name} nije potvrđen`);
+      if (signed && !a.AD) {
+        warnings.push(`${who} DNS nalazi ${name}, ali DNSSEC još ne potvrđuje (prvi dan posle uključivanja je to normalno)`);
+        all = false;
+      }
     }
-    out.push(who);
+    if (all) validated.push(who);
   }
-  return `${out.join(' i ')} nalaze sajt${signed ? ', DNSSEC potvrđen' : ''}`;
+  if (warnings.length) throw new Warn(warnings.join('; '));
+  return `${validated.join(' i ')} nalaze sajt${signed ? ', DNSSEC potvrđen' : ''}`;
 });
 
 // security.txt carries an expiry date (RFC 9116); after it the file is stale.
