@@ -1,35 +1,52 @@
 # Dnevna provera sajta (.github/zdravlje.js): stranice, forme, CSS/JS, slike,
-# videi, preusmeravanja, sertifikat, domen (kad ističe), DNS i DNSSEC. Ako
-# nešto ne valja, provera padne i GitHub pošalje mejl vlasniku repozitorijuma
-# (održavaocu), sa uputstvom šta uraditi. Mejl stiže samo kad postoji problem.
+# videi, preusmeravanja, sertifikat, domen (kad ističe), DNS i DNSSEC.
+#
+# Marku stiže jedan mejl dnevno, od 6h ujutru, sa prvog pokretanja tog dana:
+# zelen kad sve radi, crven kad nešto ne radi (.github/mejl.js,
+# .github/posalji-mejl.py, preko Gmail-a: tajne MAIL_USER i MAIL_PASS u
+# Settings → Secrets and variables → Actions). Kad nešto ne valja, provera
+# još i padne, pa GitHub pošalje mejl održavaocu, sa uputstvom šta uraditi.
 # Pregled: Actions → Provera sajta → poslednje pokretanje (tabela u Summary).
+#
+# Tri termina dnevno, jer GitHub zakazana pokretanja ume da zakasni satima
+# ili da preskoči; mejl ipak ide samo jednom (oznaka u GitHub kešu po danu).
 #
 # FormSubmit i Web3Forms se odavde NE proveravaju: njihova zaštita od botova
 # (Cloudflare) ne pušta GitHub servere. Posetiocima to ne smeta. Forma se
 # proverava sa telefona (provjera.html, README "Jutarnja provera") ili ručno
 # sa računara (.github/provera-forme.js).
 #
-# Ručno pokretanje: Actions → Provera sajta → Run workflow.
+# Ručno pokretanje: Actions → Provera sajta → Run workflow (uz "Pošalji i
+# mejl Marku" stiže mejl odmah, bez obzira na to da li je današnji poslat).
 name: Provera sajta
 
 on:
   schedule:
-    - cron: '17 5 * * *'    # ujutru (05:17 UTC, oko 6-7h kod nas)
-    - cron: '17 17 * * *'   # i uveče; GitHub ponekad preskoči termin
+    - cron: '7 5 * * *'     # 6:07 zimi, 7:07 leti (po našem vremenu)
+    - cron: '37 7 * * *'    # rezerva, ako GitHub preskoči jutarnji termin
+    - cron: '17 16 * * *'   # i popodne
   # I odmah kad se sama provera promeni, da se vidi da radi.
   push:
     branches: [main]
     paths:
       - .github/zdravlje.js
+      - .github/mejl.js
+      - .github/posalji-mejl.py
       - .github/workflows/provera-forme.yml
   workflow_dispatch:
+    inputs:
+      mejl:
+        description: 'Pošalji i mejl Marku'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  actions: write   # samo za korak "da se provera ne ugasi" ispod
+  actions: write   # oznaka "mejl poslat" u kešu i korak "da se provera ne ugasi"
 
 env:
   SITE: https://athleanfast.com/
+  MAIL_TO: markosima14@gmail.com
 
 jobs:
   provera:
@@ -38,8 +55,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Datum i sat (Beograd)
+        id: dan
+        run: |
+          echo "datum=$(TZ=Europe/Belgrade date +%F)" >> "$GITHUB_OUTPUT"
+          echo "sat=$(TZ=Europe/Belgrade date +%-H)" >> "$GITHUB_OUTPUT"
+
+      - name: Da li je današnji mejl već poslat
+        id: poslat
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .mejl-poslat
+          key: mejl-marku-${{ steps.dan.outputs.datum }}
+          lookup-only: true
+
       - name: Sajt, domen, sertifikat i DNS
-        run: node .github/zdravlje.js
+        run: node .github/zdravlje.js --mejl zdravlje-mejl.json
+
+      - name: Mejl Marku (jednom dnevno)
+        id: mejl
+        if: >-
+          always() && (inputs.mejl || (github.event_name == 'schedule'
+          && steps.poslat.outputs.cache-hit != 'true' && fromJSON(steps.dan.outputs.sat) >= 6))
+        env:
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_PASS: ${{ secrets.MAIL_PASS }}
+          MAIL_MARKER: .mejl-poslat/poslat
+        run: python3 .github/posalji-mejl.py zdravlje-mejl.json
+
+      - name: Zapamti da je današnji mejl poslat
+        if: always() && github.event_name == 'schedule' && steps.mejl.outcome == 'success' && hashFiles('.mejl-poslat/poslat') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .mejl-poslat
+          key: mejl-marku-${{ steps.dan.outputs.datum }}
 
       # GitHub sam ugasi zakazane provere u javnom repozitorijumu posle 60
       # dana bez izmena (i pre toga pošalje mejl). Ovo je svaki put ponovo

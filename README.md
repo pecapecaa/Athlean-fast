@@ -225,8 +225,16 @@ ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
   ga Cloudflare ne obnovi), domen (javi 25 dana pre isteka ako ga Cloudflare
   nije sam produžio, ili ako je domen blokiran), DNS i DNSSEC preko
   Cloudflare i Google DNS-a, i rok u `security.txt`. Ako nešto ne valja,
-  provera padne i GitHub pošalje mejl održavaocu, sa uputstvom šta uraditi;
-  stiže samo kad postoji problem. Tabela: Actions → Provera sajta →
+  provera padne i GitHub pošalje mejl održavaocu, sa uputstvom šta uraditi.
+  Kad spoljni servis (registar, DNS servis) ne odgovori, to je ⚠️, ne
+  greška. **Marku jednom dnevno** (prvo pokretanje posle 6h, oznaka u
+  GitHub kešu) stiže mejl: zelen „Sajt radi“ ili crven sa spiskom šta ne
+  radi (`.github/mejl.js`, šalje `.github/posalji-mejl.py` preko Gmail-a).
+  Za to su potrebne GitHub tajne `MAIL_USER` (Gmail adresa pošiljaoca) i
+  `MAIL_PASS` (Google „lozinka za aplikaciju“, myaccount.google.com/apppasswords,
+  traži uključenu verifikaciju u 2 koraka); bez njih se mejl ne šalje.
+  Primalac: `MAIL_TO` u workflow-u. Probni mejl odmah: Run workflow →
+  „Pošalji i mejl Marku“. Tabela: Actions → Provera sajta →
   poslednje pokretanje. Ručno: Run workflow, ili lokalno
   `node .github/zdravlje.js` (domen i DNS iz Claude okruženja ne rade).
   GitHub gasi zakazane provere posle 60 dana bez izmena u repozitorijumu;

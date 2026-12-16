@@ -4,6 +4,8 @@
 // održavaocu, sa objašnjenjem šta treba uraditi.
 //
 //   node .github/zdravlje.js            sve provere jednom
+//   node .github/zdravlje.js --mejl f   i zapiše mejl za Marka u f (JSON:
+//                                       subject, html, text; .github/mejl.js)
 //   node .github/zdravlje.js --objava   prvo sačeka (do 10 min) da sajt
 //                                       služi baš ove fajlove iz repozitorijuma,
 //                                       pa provere sajta (bez domena, DNS-a i
@@ -40,6 +42,9 @@ const PAGES = {
 const DAY = 24 * 60 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const daysUntil = date => Math.floor((new Date(date) - Date.now()) / DAY);
+// A check that could not be done (an outside service did not answer), as
+// opposed to one that found a problem: ⚠️ in the report, not a failure.
+class Warn extends Error {}
 const sha1 = buf => crypto.createHash('sha1').update(buf).digest('hex');
 
 // fetch with a timeout and three tries, so one slow answer is not an alarm.
@@ -68,6 +73,8 @@ const ownHtml = html => html.replace(/<script[^>]*cloudflareinsights[^>]*><\/scr
 // ---------------------------------------------------------------- provere
 
 const checks = [];
+// What the trainer's daily email shows besides ✅/❌ (.github/mejl.js).
+const facts = { site: SITE };
 const check = (name, run) => checks.push({ name, run, daily: false });
 // Domain, DNS, certificate: not about a deploy, so only in the daily run.
 const daily = (name, run) => checks.push({ name, run, daily: true });
@@ -198,6 +205,7 @@ daily('Sertifikat (HTTPS)', async () => {
   for (const host of [HOST, 'www.' + HOST]) {
     const cert = await certificate(host);
     const days = daysUntil(cert.valid_to);
+    facts.certDays = Math.min(days, facts.certDays == null ? days : facts.certDays);
     if (days < CERT_MIN_DAYS) throw new Error(`${host}: sertifikat ističe za ${days} dana, a Cloudflare ga nije obnovio. Cloudflare → ${HOST} → SSL/TLS → Edge Certificates.`);
     out.push(`${host} još ${days} dana`);
   }
@@ -209,12 +217,19 @@ let rdap = null;
 daily('Domen (registracija)', async () => {
   const tld = HOST.split('.').pop();
   const base = tld === 'com' ? 'https://rdap.verisign.com/com/v1/' : 'https://rdap.org/';
-  const r = await get(`${base}domain/${HOST}`, { redirect: 'follow', headers: { accept: 'application/rdap+json' } });
-  if (r.status !== 200) throw new Error(`registar (RDAP) vraća ${r.status}; proveriti ručno: Cloudflare → Domain Registration`);
+  let r;
+  try {
+    r = await get(`${base}domain/${HOST}`, { redirect: 'follow', headers: { accept: 'application/rdap+json' } });
+  } catch (e) {
+    throw new Warn(`registar domena danas nije odgovorio (${e.message})`);
+  }
+  if (r.status !== 200) throw new Warn(`registar domena (RDAP) vraća ${r.status}; ako potraje, proveriti ručno: Cloudflare → Domain Registration`);
   rdap = await r.json();
   const expires = (rdap.events || []).find(e => e.eventAction === 'expiration');
   if (!expires) throw new Error('registar ne kaže kad domen ističe');
   const days = daysUntil(expires.eventDate);
+  facts.domainExpires = expires.eventDate;
+  facts.dnssec = !!(rdap.secureDNS && rdap.secureDNS.delegationSigned);
   const bad = (rdap.status || []).filter(s => /hold|redemption|pending delete|inactive/i.test(s));
   if (bad.length) throw new Error(`domen je u stanju "${bad.join(', ')}": sajt ne radi ili uskoro neće. Cloudflare → Domain Registration, i mejl Marka od Cloudflare-a.`);
   if (days < DOMAIN_MIN_DAYS) throw new Error(`domen ističe za ${days} dana (${expires.eventDate.slice(0, 10)}), a Cloudflare ga nije produžio. Cloudflare (Markov nalog) → Domain Registration → ${HOST}: Auto-renew uključen? Kartica važi? Ili Renew ručno.`);
@@ -232,8 +247,13 @@ daily('DNS i DNSSEC', async () => {
   const out = [];
   for (const [who, url] of Object.entries(resolvers)) {
     for (const name of [HOST, 'www.' + HOST]) {
-      const r = await get(url(name), { headers: { accept: 'application/dns-json' } });
-      if (r.status !== 200) throw new Error(`${who} DNS vraća ${r.status}`);
+      let r;
+      try {
+        r = await get(url(name), { headers: { accept: 'application/dns-json' } });
+      } catch (e) {
+        throw new Warn(`${who} DNS servis danas nije odgovorio (${e.message})`);
+      }
+      if (r.status !== 200) throw new Warn(`${who} DNS servis vraća ${r.status}`);
       const a = await r.json();
       if (a.Status === 2) throw new Error(`${who} DNS: SERVFAIL za ${name}. Najčešće pokvaren DNSSEC: sajt se ne otvara većini posetilaca. Cloudflare → ${HOST} → DNS → Settings → DNSSEC.`);
       if (a.Status !== 0 || !(a.Answer || []).some(x => x.type === 1 || x.type === 5)) throw new Error(`${who} DNS ne zna adresu za ${name} (Status ${a.Status})`);
@@ -300,12 +320,20 @@ async function waitForThisVersion() {
     try {
       rows.push(['✅', name, await run()]);
     } catch (e) {
-      rows.push(['❌', name, e.message]);
-      failed++;
+      if (e instanceof Warn) {
+        rows.push(['⚠️', name, e.message]);
+      } else {
+        rows.push(['❌', name, e.message]);
+        failed++;
+      }
     }
   }
 
   for (const [mark, name, detail] of rows) console.log(`${mark} ${name}: ${detail}`);
+  const mailAt = process.argv.indexOf('--mejl');
+  if (mailAt > 0 && process.argv[mailAt + 1]) {
+    fs.writeFileSync(process.argv[mailAt + 1], JSON.stringify(require('./mejl.js').build(rows, facts)));
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const md = ['| | Provera | Rezultat |', '|---|---|---|', ...rows.map(r => `| ${r.map(c => String(c).replace(/\|/g, '/')).join(' | ')} |`)];
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n') + '\n');
