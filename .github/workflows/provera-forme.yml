@@ -16,6 +16,12 @@ on:
   schedule:
     - cron: '17 5 * * *'    # ujutru (05:17 UTC, oko 6-7h kod nas)
     - cron: '17 17 * * *'   # i uveče; GitHub ponekad preskoči termin
+  # I odmah kad se sama provera promeni, da se vidi da radi.
+  push:
+    branches: [main]
+    paths:
+      - .github/zdravlje.js
+      - .github/workflows/provera-forme.yml
   workflow_dispatch:
 
 permissions:
