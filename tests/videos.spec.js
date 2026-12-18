@@ -156,6 +156,92 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
   expect('parseRange: "bytes=0-" is the whole file', JSON.stringify(parseRange('bytes=0-', 10)) === '{"start":0,"end":9}');
 
+  // On Cloudflare the slice comes from the cache, which answers Range itself:
+  // slicing in JavaScript cost more CPU than the free plan's 10 ms a request.
+  // A fake of caches.default: whole 200 responses in, ranges out.
+  function fakeCache({ failPut = false } = {}) {
+    const stored = new Map();
+    const log = { puts: [], matches: [] };
+    return {
+      log,
+      stored,
+      async put(key, response) {
+        if (failPut) throw new Error('cache full');
+        log.puts.push({ key: String(key), status: response.status });
+        stored.set(String(key), { headers: response.headers, data: await bytes(response) });
+      },
+      async match(request) {
+        log.matches.push(request.url);
+        const entry = stored.get(request.url);
+        if (!entry) return undefined;
+        const wanted = parseRange(request.headers.get('Range'), entry.data.length);
+        const h = new Headers(entry.headers);
+        h.set('CF-Cache-Status', 'HIT');
+        const { start, end } = wanted;
+        h.set('Content-Range', `bytes ${start}-${end}/${entry.data.length}`);
+        return new Response(entry.data.slice(start, end + 1), { status: 206, headers: h });
+      }
+    };
+  }
+  const { serveFromCache } = worker;
+  {
+    const s = store(1000);
+    const cache = fakeCache();
+    const sizeOf = () => 1000;
+    const first = await serveFromCache(ask({ Range: 'bytes=100-199' }), cache, s.fetchAsset, sizeOf);
+    expect('cache: the first request stores the whole file once, as a 200',
+      cache.log.puts.length === 1 && cache.log.puts[0].status === 200 && same(cache.stored.values().next().value.data, s.data), JSON.stringify(cache.log.puts));
+    expect('cache: and gets its part from the cache', first && first.status === 206 && same(await bytes(first), s.data.subarray(100, 200)));
+    expect('cache: the stored copy keeps the headers and says parts are fine',
+      cache.stored.values().next().value.headers.get('Cache-Control') === 'public, max-age=604800' && cache.stored.values().next().value.headers.get('Accept-Ranges') === 'bytes');
+    expect('cache: the file is asked for plainly, without the visitor\'s Range', s.log.asked.length === 1 && s.log.asked[0].range === null);
+
+    const again = await serveFromCache(new Request(URL_ + '?x=1', { headers: { Range: 'bytes=900-' } }), cache, s.fetchAsset, sizeOf);
+    expect('cache: later requests come from the cache alone, any query string',
+      again && again.status === 206 && same(await bytes(again), s.data.subarray(900)) && s.log.asked.length === 1 && cache.log.puts.length === 1);
+    expect('cache: the key is the path and the size from the build', cache.log.puts[0].key === 'https://athleanfast.com/videos/probni.mp4?size=1000', cache.log.puts[0].key);
+  }
+  {
+    const s = store(1000);
+    const cache = fakeCache();
+    const skipped = [
+      ['no Range', ask()],
+      ['HEAD', ask({ Range: 'bytes=0-1' }, 'HEAD')],
+      ['If-Range', ask({ Range: 'bytes=0-1', 'If-Range': '"old"' })]
+    ];
+    for (const [what, req] of skipped) {
+      expect(`cache: ${what} is not for the cache (sliced as before)`, (await serveFromCache(req, cache, s.fetchAsset, () => 1000)) === null);
+    }
+    expect('cache: size unknown is not for the cache', (await serveFromCache(ask({ Range: 'bytes=0-1' }), cache, s.fetchAsset, () => undefined)) === null);
+    const missing = store(10, { status: 404 });
+    expect('cache: a missing file is not stored', (await serveFromCache(ask({ Range: 'bytes=0-1' }), cache, missing.fetchAsset, () => 10)) === null && cache.log.puts.length === 0);
+  }
+  // The Worker as Cloudflare runs it, with caches.default there.
+  {
+    const name = videos[0];
+    const file = fs.readFileSync(path.join(ROOT, 'videos', name));
+    let assetCalls = 0;
+    const env = { ASSETS: { fetch: async () => { assetCalls++; return new Response(file, { status: 200, headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'public, max-age=604800' } }); } } };
+    const req = () => new Request(`https://athleanfast.com/videos/${name}`, { headers: { Range: 'bytes=10-19' } });
+    try {
+      globalThis.caches = { default: fakeCache() };
+      const a = await worker.default.fetch(req(), env);
+      const b = await worker.default.fetch(req(), env);
+      expect(`the Worker on ${name}: parts from the cache, the file read once`,
+        a.status === 206 && b.status === 206 && b.headers.get('CF-Cache-Status') === 'HIT' && same(await bytes(b), new Uint8Array(file.subarray(10, 20))) && assetCalls === 1,
+        `${a.status} ${b.status} asset calls ${assetCalls}`);
+
+      globalThis.caches = { default: fakeCache({ failPut: true }) };
+      const quiet = console.log;
+      console.log = () => {};
+      const c = await worker.default.fetch(req(), env).finally(() => { console.log = quiet; });
+      expect(`the Worker on ${name}: cache fails, the part is still sliced and sent`,
+        c.status === 206 && c.headers.get('Content-Range') === `bytes 10-19/${file.length}` && same(await bytes(c), new Uint8Array(file.subarray(10, 20))));
+    } finally {
+      delete globalThis.caches;
+    }
+  }
+
   fs.rmSync(path.join(ROOT, '_site'), { recursive: true, force: true });
   console.log(`\n${failures ? failures + ' failed' : 'All passed'}`);
   process.exit(failures ? 1 : 0);

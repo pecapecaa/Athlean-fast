@@ -5,8 +5,12 @@
 // Zašto postoji: Cloudflare statički fajlovi ne poštuju zaglavlje Range i
 // uvek pošalju ceo fajl (200). Safari (iPhone, iPad, Mac) video pušta samo
 // kad server vrati traženi deo (206 Partial Content), pa bez ovoga videi na
-// iPhone-u ne rade. Ovde se uzme ceo fajl i pošalje samo traženi deo, bez
-// čitanja ostatka.
+// iPhone-u ne rade. Traženi deo iseče Cloudflare-ov keš (cache.match zna za
+// Range): ceo video se jednom stavi u keš, a svaki deo posle toga Cloudflare
+// pošalje sam, bez ovog koda. Sečenje ovde u kodu (serveWithRanges) ostaje
+// samo kao rezerva: ono za svaki komad fajla pokreće JavaScript, i ceo video
+// je trošio više od 10 ms procesora koliko besplatni plan daje po zahtevu
+// (Cloudflare mejl, decembar 2026: limit pređen 1000+ puta za dan).
 //
 // Veličinu fajla Cloudflare ovde ne kaže (nema Content-Length), a deo fajla
 // bez nje ne može da se opiše, pa je zapisuje tools-build.js pri svakom
@@ -20,7 +24,20 @@ import SIZES from './video-sizes.json' with { type: 'json' };
 
 export default {
   async fetch(request, env) {
-    return serveWithRanges(request, req => env.ASSETS.fetch(req), path => SIZES[path]);
+    const fetchAsset = req => env.ASSETS.fetch(req);
+    const sizeOf = path => SIZES[path];
+    // No Cache API in Node (tests); there it is the slicing below.
+    if (typeof caches !== 'undefined') {
+      try {
+        const res = await serveFromCache(request, caches.default, fetchAsset, sizeOf);
+        if (res) return res;
+      } catch (err) {
+        // The cache let us down (full, or the file is not the size the build
+        // wrote down): this request is sliced here instead.
+        console.log(`video cache: ${err && err.message ? err.message : err}`);
+      }
+    }
+    return serveWithRanges(request, fetchAsset, sizeOf);
   },
 
   async scheduled(controller, env) {
@@ -82,6 +99,40 @@ export async function startDailyCheck(token, fetchFn, wait) {
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Answers a GET with a Range header from `cache` (Cloudflare's caches.default),
+// which cuts the range itself, with no JavaScript per byte. The first request
+// for a video in a Cloudflare location puts the whole file there (kept as
+// long as its Cache-Control says, 7 days for /videos/*, _headers). The key is
+// the path plus the size from the build, so a replaced video is not answered
+// from the old copy, and made-up query strings do not fill the cache.
+// Returns null when the request is not one for the cache (no Range, not GET,
+// If-Range, size unknown, file not there): the caller then uses
+// serveWithRanges. Exported for tests/videos.spec.js.
+export async function serveFromCache(request, cache, fetchAsset, sizeOf) {
+  const range = request.headers.get('Range');
+  if (request.method !== 'GET' || range === null || request.headers.has('If-Range')) return null;
+  const url = new URL(request.url);
+  const size = sizeOf(url.pathname);
+  if (!Number.isSafeInteger(size) || size <= 0) return null;
+
+  const key = `${url.origin}${url.pathname}?size=${size}`;
+  const ranged = () => new Request(key, { headers: { Range: range } });
+  const hit = await cache.match(ranged());
+  if (hit) return hit;
+
+  // The plain file, without the visitor's Range or conditional headers.
+  const full = await fetchAsset(new Request(url.origin + url.pathname));
+  if (full.status !== 200 || !full.body) {
+    if (full.body) await full.body.cancel();
+    return null;
+  }
+  const headers = new Headers(full.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.delete('Content-Length'); // set by the fixed-length stream
+  await cache.put(key, new Response(fixedLength(full.body, size), { status: 200, headers }));
+  return (await cache.match(ranged())) || null;
 }
 
 // Answers `request` from `fetchAsset` (which ignores Range), honouring a

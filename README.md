@@ -133,9 +133,15 @@ ispravka mora odmah: Actions → Objava → Run workflow → „Bez testova“.
   (adrese u sitemap-u i canonical su bez `.html`).
 - `worker.js`: jedini kod na Cloudflare-u, samo za `/videos/*`. Cloudflare
   statički fajlovi uvek šalju ceo fajl, a Safari (iPhone) video pušta samo
-  kad dobije traženi deo (206), pa ga Worker iseče. Veličine videa zapisuje
+  kad dobije traženi deo (206). Deo iseče Cloudflare-ov keš (`cache.match`
+  zna za Range): Worker prvi put stavi ceo video u keš, a posle ga Cloudflare
+  sam seče, bez našeg koda. Sečenje u samom Workeru je samo rezerva: ono za
+  svaki komad fajla pokreće JavaScript, i ceo video je trošio više od 10 ms
+  procesora koliko besplatni plan daje po zahtevu (decembar 2026, Cloudflare
+  mejl „hit the free tier CPU time limit“). Veličine videa zapisuje
   `tools-build.js` u `video-sizes.json` pri svakom buildu (Cloudflare ih
-  Workeru ne kaže). Test: `tests/videos.spec.js`. Drugi posao: svako jutro
+  Workeru ne kaže). Test: `tests/videos.spec.js`. Potrošnja: Worker →
+  Metrics (CPU time, „Exceeded CPU limit“). Drugi posao: svako jutro
   pokrene dnevnu proveru na GitHub-u (vidi „Dnevna provera“; test
   `tests/jutro.spec.js`). `worker.js` sme da izvozi samo funkcije: Cloudflare
   svaki izvoz uzima za handler i ne pokrene Worker kad jedan nije funkcija.
