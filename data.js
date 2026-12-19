@@ -332,8 +332,8 @@ const LOCATIONS = [
 
 // ===== Upitnik za prijavu =====
 // Drugi korak prijave se crta iz ove liste, pa se pitanja menjaju samo
-// ovde. type: 'choice' (jedan odgovor), 'multi' (jedan ili više) ili 'text'
-// (slobodan unos).
+// ovde. type: 'choice' (jedan odgovor), 'multi' (jedan ili više), 'line'
+// (kratak odgovor u jednom redu) ili 'text' (slobodan unos, više redova).
 // Pitanje 'nivo' dobija odgovore iz LEVELS.
 const JOIN_QUESTIONS = [
   {
@@ -378,6 +378,13 @@ const JOIN_QUESTIONS = [
       { value: 'jedan', label: { sr: 'Da, jedan', en: 'Yes, one' } },
       { value: 'nema', label: { sr: 'Nemam još', en: 'Not yet' } }
     ]
+  },
+  {
+    id: 'grad',
+    type: 'line',
+    required: true,
+    label: { sr: 'Gdje živiš?', en: 'Where do you live?' },
+    placeholder: { sr: 'Grad, npr. Trebinje', en: 'City, e.g. Trebinje' }
   },
   {
     id: 'mjesto',

@@ -75,6 +75,7 @@ async function fillAndSend(page) {
   for (const label of ['Istopiti salo', 'Početni nivo', '30 minuta', 'Nemam još', 'Kod kuće']) {
     await page.click(`#joinQuestions label.choice:has-text("${label}")`);
   }
+  await page.fill('#q_grad', 'Trebinje');
   await page.click('#joinSubmit');
   // Off to FormSubmit (the stub) and back; from its error page, Back, as a
   // visitor would.

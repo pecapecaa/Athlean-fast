@@ -93,6 +93,7 @@ async function answerAll(page) {
   for (const label of ['Izdefinisati tijelo', 'Očuvati zdravlje', 'Srednji nivo', '45 minuta', 'Da, dva', 'Kod kuće']) {
     await page.click(`#joinQuestions label.choice:has-text("${label}")`);
   }
+  await page.fill('#q_grad', 'Trebinje');
 }
 
 async function run() {
@@ -168,6 +169,12 @@ async function run() {
     check('nothing is sent without the required answers', sent.length === 0);
     check('the unanswered questions are marked',
       await page.evaluate(() => document.querySelectorAll('.join-question--invalid').length) > 0);
+    check('"Gdje živiš?" is asked, and marked when left empty',
+      await page.evaluate(() => !!document.querySelector('[data-question="grad"].join-question--invalid input#q_grad')));
+    await page.fill('#q_grad', 'Trebinje');
+    await page.press('#q_grad', 'Enter');
+    await page.waitForTimeout(200);
+    check('Enter in "Gdje živiš?" does not send the half-answered questionnaire', sent.length === 0);
 
     await answerAll(page);
     await page.fill('#q_napomena', 'Bol u desnom koljenu');
@@ -185,6 +192,7 @@ async function run() {
       s['Koji nivo ti odgovara?'] === 'Srednji nivo' &&
       s['Koliko vremena imaš za trening?'] === '45 minuta' &&
       s['Imaš li kettlebell?'] === 'Da, dva', JSON.stringify(s));
+    check('the town arrives as typed', s['Gdje živiš?'] === 'Trebinje', s['Gdje živiš?']);
     check('the health notes carry the consent line',
       await page.$eval('#q_napomena', el => /pristaješ/.test(el.parentElement.textContent)));
     check('the free-text note is included',

@@ -632,6 +632,14 @@ function renderQuestions() {
           </div>
         </fieldset>`;
     }
+    if (q.type === 'line') {
+      return `
+      <label class="field join-question" data-question="${q.id}">
+        <span>${esc(t(q.label))}${optional}</span>
+        <input type="text" id="q_${q.id}" maxlength="80" autocomplete="address-level2" data-clarity-mask="true"
+          placeholder="${q.placeholder ? esc(t(q.placeholder)) : ''}">
+      </label>`;
+    }
     return `
       <label class="field join-question" data-question="${q.id}">
         <span>${esc(t(q.label))}${optional}</span>
@@ -1664,9 +1672,17 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('joinOverlay').addEventListener('click', e => {
       if (e.target.id === 'joinOverlay') closeJoin();
     });
-    document.getElementById('joinQuestions').addEventListener('change', e => {
+    ['change', 'input'].forEach(type => document.getElementById('joinQuestions').addEventListener(type, e => {
       const q = e.target.closest('.join-question');
       if (q) q.classList.remove('join-question--invalid');
+    }));
+    // Enter in a one-line answer ("Gdje živiš?") only closes the keyboard; it
+    // does not send a questionnaire still half answered.
+    document.getElementById('joinQuestions').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') {
+        e.preventDefault();
+        e.target.blur();
+      }
     });
     // Enter in a contact field moves on rather than submitting half a form.
     document.getElementById('joinStep1').addEventListener('keydown', e => {

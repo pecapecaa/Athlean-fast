@@ -1959,6 +1959,10 @@ button {
 .choice input:checked + span { background: var(--blue); border-color: var(--blue); color: var(--white); }
 .choice input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
 .join-question--invalid .choice span { border-color: #e5484d; }
+/* One-line answer ("Gdje živiš?"): same gap below as the choice questions,
+   and red like them when left empty. */
+.join-question input[type="text"] { margin-bottom: 0; }
+.join-question--invalid input[type="text"] { border-color: #e5484d; }
 
 .join-actions { display: grid; gap: 10px; margin-top: 6px; }
 
