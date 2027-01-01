@@ -1,0 +1,44 @@
+# Testovi pre spajanja u main.
+#
+# Objava (objava.yml) pokreće iste testove posle spajanja. Ovde se pokreću
+# ranije, na pull request-u, da se crveno vidi dok sajt još nije diran.
+# Zaštita main grane traži da posao "testovi" prođe; ako mu se promeni ime,
+# mora da se promeni i tamo (GitHub → Settings → Rules → Rulesets).
+#
+# Ništa ne objavljuje i nema pristup tajnama.
+name: Testovi
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testovi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testovi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Ista verzija kao u objava.yml.
+      - name: Pregledač za testove (Playwright, Chromium)
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Testovi
+        run: bash tests/run.sh
+      # Pravila za rad i alatke ne smeju da završe javno na sajtu.
+      - name: Na sajt ide samo ono što treba
+        run: |
+          node tools-build.js
+          for f in CLAUDE.md README.md tests worker.js wrangler.jsonc .github; do
+            if [ -e "_site/$f" ]; then echo "$f bi bio objavljen na sajtu"; exit 1; fi
+          done
