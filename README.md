@@ -109,7 +109,9 @@ se ne upiše `CLARITY_ID` (ID projekta sa clarity.microsoft.com) u
 
 https://athleanfast.com, kupljen na Cloudflare-u (Markov nalog; održavalac
 je član naloga kao Administrator). Sajt služi Cloudflare Worker
-`athlean-fast`. Svaki push na `main` se sam objavi: GitHub akcija
+`athlean-fast`. Izmena ide preko grane i pull request-a: testovi
+(`.github/workflows/testovi.yml`) moraju da prođu, pa održavalac pritisne
+Merge. Sve što uđe u `main` se samo objavi: GitHub akcija
 `.github/workflows/objava.yml` pozove Cloudflare-ov Deploy Hook (tajna
 `CLOUDFLARE_DEPLOY_HOOK`), a Cloudflare preuzme `main`, sklopi i objavi
 sajt. Sam Cloudflare ne prima vesti o push-u, jer je ovaj GitHub nalog već
