@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__claude-code-remote__add_repo"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/cuvar.js\""
+          }
+        ]
+      }
+    ]
+  }
+}
