@@ -12,10 +12,12 @@ Ovaj repozitorijum je **živ sajt**. Ono što uđe u `main` je za nekoliko minut
 6. Posle Merge-a proveri akciju „Objava“ i javi da li je nova verzija živa.
 
 **Claude nikad:**
-- ne spaja pull request, osim ako Petar za baš taj izričito kaže da ga spoji;
+- ne spaja pull request, ni kad je zelen. Spaja ga Petar, na GitHub-u;
 - ne pushuje na `main`, ne radi force push i ne briše tuđe grane;
 - ne pokreće Actions → Objava („Bez testova“) bez Petrove izričite potvrde;
 - ne isključuje i ne menja zaštitu `main` grane, i ne preskače niti gasi testove da bi prošlo.
+
+Ovo čuvaju i zaštita grane na GitHub-u i [`.claude/hooks/cuvar.js`](.claude/hooks/cuvar.js), koji takvu komandu zaustavi pre pokretanja. Kad te zaustavi, ne traži zaobilaznicu: reci Petru šta treba.
 
 Kad Petar kaže „istraži“ ili „proveri“, samo istraži i javi. Ne menjaj ništa.
 

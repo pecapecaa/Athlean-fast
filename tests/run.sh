@@ -35,3 +35,4 @@ BASE="http://localhost:$PORT" node tests/navigation.spec.js
 BASE="http://localhost:$PORT" node tests/provera.spec.js
 node tests/videos.spec.js
 node tests/jutro.spec.js
+node tests/cuvar.spec.js
